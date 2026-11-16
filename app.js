@@ -914,41 +914,43 @@
     }));
   }
 
-  // Only STEP compilation-backed items aligned with MG1 Unit 6 Grammar:
-  // advice modals (should / had better) and two-word verbs (take up).
-  // This teacher-only activity does not unlock Unit 6 or affect student scores.
+  // Teacher-only STEP compilation practice aligned to MG1 Unit 6 Grammar.
+  // Wording and four answer options are taken from cited unofficial compilation PDFs.
+  // Inclusion in a compilation does not establish confirmed official exam occurrence.
   function unit6StepGrammarClassTraining(){
-    const existing=window.STEPUP_U5_STEP?.banks?.fmf?.find(q=>q.question_id==='U5-STEP-FMF-2');
-    if(!existing || existing.skill!=='Advice • Should')return null;
     const questions=[
       {
-        id:'U6-CLASS-STEP-SHOULD-11',stem:existing.prompt,
-        choices:[...existing.choices],answer:existing.answer,
-        explanation:existing.explanation,skill:'Advice • Should / Should not',
-        source:existing.source_ref+' • Adapted in existing STEP UP question bank',sourceUrl:existing.source_url
+        id:'U6-CLASS-STEP-SHOULD-11',
+        stem:'Eating ice cream is bad for my health, I ....... eat ice cream any more.',
+        choices:["shouldn't","couldn't","can't","mustn't"],answer:0,
+        explanation:"Shouldn't is used to advise against an unhealthy habit.",
+        skill:'Giving advice • Should / Should not',
+        source:'Free STEP Academy • Series 5 • Q11 • PDF page 8 (unofficial compilation)',
+        sourceUrl:'https://eduschool40.blog/wp-content/uploads/2019/05/%D8%AA%D9%85%D8%A7%D8%B1%D9%8A%D9%86-5-%D8%A8%D8%AF%D9%88%D9%86-%D8%A7%D9%84%D8%AD%D9%84-1.pdf'
       },
       {
         id:'U6-CLASS-STEP-HAD-BETTER-21',
-        stem:"A: All flights from Manchester have been cancelled. B: I suppose you'd ___ take the train then.",
+        stem:"A: All flights from Manchester have been cancelled.\nB: I suppose you'd .......... take the train then.",
         choices:['rather','well','better','should'],answer:2,
-        explanation:"You'd better = you had better. Had better + base verb gives strong advice in a particular situation.",
-        skill:'Advice • Had better',source:'STEP compilation @ozayz22 • Model 1 • Q21 • PDF p. 19',
+        explanation:"You'd better = you had better, which gives strong advice.",
+        skill:'Giving advice • Had better',
+        source:'STEP @ozayz22 • Model 1 • Q21 • PDF page 19 (unofficial compilation)',
         sourceUrl:'https://masnod.net/wp-content/uploads/2023/12/%D9%86%D9%85%D9%88%D8%B0%D8%AC-%D8%A7%D8%AE%D8%AA%D8%A8%D8%A7%D8%B1-%D8%B3%D8%AA%D9%8A%D8%A8-9-pdf8.pdf'
       },
       {
         id:'U6-CLASS-STEP-TAKE-UP-327',
-        stem:'I think I need to ___ a new sport too.',
+        stem:"A: I've just started playing tennis. It's great!\nB: That's good! I think I need to ............ a new sport too.",
         choices:['take up','take after','take out','take to'],answer:0,
-        explanation:'Take up a sport means to begin doing it. This tests the two-word verbs in Unit 6 Grammar.',
+        explanation:"Take up a sport means to start participating in that sport.",
         skill:'Two-word verbs • Take up',
-        source:'Free STEP Academy • Series 5 • Q327 • PDF p. 34 (shortened stem)',
+        source:'Free STEP Academy • Series 5 • Q327 • PDF page 34 (unofficial compilation)',
         sourceUrl:'https://eduschool40.blog/wp-content/uploads/2019/05/%D8%AA%D9%85%D8%A7%D8%B1%D9%8A%D9%86-5-%D8%A8%D8%AF%D9%88%D9%86-%D8%A7%D9%84%D8%AD%D9%84-1.pdf'
       }
     ];
     if(questions.length!==3||questions.some(q=>q.choices.length!==4||q.answer<0||q.answer>3||!q.sourceUrl))return null;
     return {id:'u6-step-class-grammar',unitId:'u6',unitNumber:6,
       title:'Unit 6 Grammar • STEP Compilations',type:'grammar',
-      subtitle:'3 source-linked questions • Advice modals + two-word verbs • 60 seconds each • Teacher only',
+      subtitle:'3 questions from unofficial STEP compilations • Advice modals + two-word verbs • 60 seconds each • Teacher only',
       durationSeconds:60,perQuestionTimer:true,questions};
   }
 
