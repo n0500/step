@@ -914,6 +914,44 @@
     }));
   }
 
+  // Only STEP compilation-backed items aligned with MG1 Unit 6 Grammar:
+  // advice modals (should / had better) and two-word verbs (take up).
+  // This teacher-only activity does not unlock Unit 6 or affect student scores.
+  function unit6StepGrammarClassTraining(){
+    const existing=window.STEPUP_U5_STEP?.banks?.fmf?.find(q=>q.question_id==='U5-STEP-FMF-2');
+    if(!existing || existing.skill!=='Advice • Should')return null;
+    const questions=[
+      {
+        id:'U6-CLASS-STEP-SHOULD-11',stem:existing.prompt,
+        choices:[...existing.choices],answer:existing.answer,
+        explanation:existing.explanation,skill:'Advice • Should / Should not',
+        source:existing.source_ref+' • Adapted in existing STEP UP question bank',sourceUrl:existing.source_url
+      },
+      {
+        id:'U6-CLASS-STEP-HAD-BETTER-21',
+        stem:"A: All flights from Manchester have been cancelled. B: I suppose you'd ___ take the train then.",
+        choices:['rather','well','better','should'],answer:2,
+        explanation:"You'd better = you had better. Had better + base verb gives strong advice in a particular situation.",
+        skill:'Advice • Had better',source:'STEP compilation @ozayz22 • Model 1 • Q21 • PDF p. 19',
+        sourceUrl:'https://masnod.net/wp-content/uploads/2023/12/%D9%86%D9%85%D9%88%D8%B0%D8%AC-%D8%A7%D8%AE%D8%AA%D8%A8%D8%A7%D8%B1-%D8%B3%D8%AA%D9%8A%D8%A8-9-pdf8.pdf'
+      },
+      {
+        id:'U6-CLASS-STEP-TAKE-UP-327',
+        stem:'I think I need to ___ a new sport too.',
+        choices:['take up','take after','take out','take to'],answer:0,
+        explanation:'Take up a sport means to begin doing it. This tests the two-word verbs in Unit 6 Grammar.',
+        skill:'Two-word verbs • Take up',
+        source:'Free STEP Academy • Series 5 • Q327 • PDF p. 34 (shortened stem)',
+        sourceUrl:'https://eduschool40.blog/wp-content/uploads/2019/05/%D8%AA%D9%85%D8%A7%D8%B1%D9%8A%D9%86-5-%D8%A8%D8%AF%D9%88%D9%86-%D8%A7%D9%84%D8%AD%D9%84-1.pdf'
+      }
+    ];
+    if(questions.length!==3||questions.some(q=>q.choices.length!==4||q.answer<0||q.answer>3||!q.sourceUrl))return null;
+    return {id:'u6-step-class-grammar',unitId:'u6',unitNumber:6,
+      title:'Unit 6 Grammar • STEP Compilations',type:'grammar',
+      subtitle:'3 source-linked questions • Advice modals + two-word verbs • 60 seconds each • Teacher only',
+      durationSeconds:60,perQuestionTimer:true,questions};
+  }
+
   async function teacherClassMode(classes,cls){
     if(!cls)return `<section class="teacher-classmode-v2"><div class="teacher-section-head"><div><div class="eyebrow">In the Classroom</div><h1>Class Mode</h1></div></div><div class="notice">Create a class first.</div></section>`;
     const open=openUnitsForClass(cls),r=await classReportData(cls.id),rec=findRecommendedClassTraining(open,r.attempts);
@@ -929,6 +967,8 @@
 
 
     const u5StepRows=open.some(u=>u.id==="u5")?unit5StepClassTrainings().map(t=>`<div class="teacher-practice-row"><div class="teacher-practice-icon">STEP</div><div class="teacher-practice-copy"><strong>${esc(t.title)}</strong><span>${esc(t.subtitle)}</span></div><button class="btn btn-primary" onclick="PROVE.startClassMode('${t.id}')">Start Class Mode</button></div>`).join(""):"";
+    const u6GrammarStep=unit6StepGrammarClassTraining();
+    const u6GrammarStepRow=u6GrammarStep?`<div class="teacher-practice-row"><div class="teacher-practice-icon">STEP</div><div class="teacher-practice-copy"><strong>${esc(u6GrammarStep.title)}</strong><span>${esc(u6GrammarStep.subtitle)}</span></div><button class="btn btn-primary" onclick="PROVE.startClassMode('u6-step-class-grammar')">Start Class Mode</button></div>`:'';
     const u5LiveOpen=open.some(u=>u.id==="u5");
     const u5LiveRow=window.STEPUP_U5_LIVE
       ? `<div class="teacher-practice-row" style="border:2px solid #aadbd2;background:#effaf7;border-radius:14px;margin-bottom:14px;padding:13px">
@@ -978,7 +1018,7 @@
 
       <div class="card">
         <div class="teacher-card-head"><div><div class="eyebrow">Available Content</div><h2>Practice in Open Units</h2></div></div>
-        <div class="teacher-practice-list">${(u5LiveRow+items+u4ReadingRow+u5StepRows)||"<p class='muted'>There are no open units yet.</p>"}</div>
+        <div class="teacher-practice-list">${(u5LiveRow+items+u4ReadingRow+u5StepRows+u6GrammarStepRow)||"<p class='muted'>There are no open units yet.</p>"}</div>
       </div>
     </section>`;
   }
@@ -1737,6 +1777,7 @@
 
   function findTraining(id){
     if(id==="u5-step-class-grammar"||id==="u5-step-class-fmf")return unit5StepClassTrainings().find(t=>t.id===id)||null;
+    if(id==="u6-step-class-grammar")return unit6StepGrammarClassTraining();
     if(id==="u4-reading-classmode")return buildUnit4ReadingClassTraining();
     for(const u of DATA.units){const t=u.trainings.find(x=>x.id===id);if(t)return {...t,unitId:u.id,unitNumber:u.number,unitTitle:u.title}}
     return null;
