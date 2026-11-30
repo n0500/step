@@ -92,6 +92,7 @@
           await renderDashboard();
         }else{
           state.profile=null;
+          window.STEPUP_U6_READING?.reset();
           const classCode=classCodeFromUrl();
           if(classCode) await renderClassJoin(classCode);
           else renderLanding();
@@ -315,6 +316,7 @@
   }
 
   async function logout(){
+    window.STEPUP_U6_READING?.reset();
     clearTeacherCache();
     if(state.fb) await state.fb.auth.signOut();
     else {localStorage.removeItem("proveit_session");state.user=null;state.profile=null;renderLanding();}
@@ -681,6 +683,7 @@
     if(seq!==teacherRenderSeq)return; // a newer tab click is already loading
     app.innerHTML=shell(`<main class="container teacher-workspace-shell" dir="ltr" lang="en">${teacherTabs()}${body}</main>`,"Teacher");
     window.STEPUP_TEACHER_WORKSPACE?.bind();
+    window.STEPUP_U6_READING?.teacherMount(cls,state.teacherTab);
     if(state.teacherTab==="pins")bindPinSearch();
     // The flipped-classroom report is loaded automatically for the selected
     // class, without relying on a separate button in Class Mode.
@@ -1400,6 +1403,7 @@
     if(state.studentTab==="profile")body=studentProfile(ctx);
     if(!body){state.studentTab="home";body=studentHome(ctx);}
     app.innerHTML=shell(`<main class="container student-app-shell">${studentTabs()}<section class="student-view">${body}</section></main>`,"Student");
+    window.STEPUP_U6_READING?.studentMount(state.profile,ctx.cls);
   }
 
   function studentToolIcon(kind){
