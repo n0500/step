@@ -26,7 +26,7 @@
       const coreNumber=missions.slice(0,i+1).filter(m=>m.type==='core').length;
       const section=mission.type==='core'?'core-'+coreNumber:mission.type;
       const answer=['option_a_id','option_b_id','option_c_id','option_d_id'].findIndex(k=>q[k]===q.correct_option_id);
-      result.push({section,sectionTitle:mission.title||section,id:q.question_id,prompt:q.prompt,
+      result.push({section,sectionTitle:mission.title||section,id:q.question_id,prompt:q.prompt,skill:q.skill,
         choices:q.integrated_practice?[q.option_a_text,q.option_b_text,q.option_c_text]:[q.option_a_text,q.option_b_text,q.option_c_text,q.option_d_text],answer,integratedPractice:q.integrated_practice===true,
         context:section==='reading'?String(u.reading||''):'',
         context_excerpt:q.context_excerpt||'',context_match:q.context_match||'',context_paragraph:q.context_paragraph||null,
@@ -508,7 +508,7 @@
       '<h2 dir="ltr">'+esc(q.prompt)+'</h2><div class="sum-options">'+
       q.choices.map((c,i)=>'<button type="button" aria-pressed="'+(selected===i?'true':'false')+'" onclick="STEPUP_MASTERY.choose('+i+')">'+
         '<b>'+String.fromCharCode(65+i)+'.</b><span>'+esc(c)+'</span></button>').join('')+
-      '</div><div class="sum-actions"><button type="button" class="sum-action sum-alt" '+(pos===0?'disabled':'')+' onclick="STEPUP_MASTERY.prev()">Previous</button>'+
+      '</div>'+(window.STEPUP_HINTS?.render(q)||'')+'<div class="sum-actions"><button type="button" class="sum-action sum-alt" '+(pos===0?'disabled':'')+' onclick="STEPUP_MASTERY.prev()">Previous</button>'+
       '<button type="button" class="sum-action" '+(selected===null||saving?'disabled':'')+' onclick="STEPUP_MASTERY.next()">'+
       (pos===questions.length-1?'Submit complete attempt':'Next Question →')+'</button></div></div></section>';
   }
