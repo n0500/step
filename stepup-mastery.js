@@ -138,8 +138,18 @@
   // Saved Practice Again runs are certificate evidence in their own right.
   // Verify the original question IDs, coverage and score, rather than trusting
   // a rounded percentage or an optional Extra Challenge result.
+  // Preserve the exact 28-question Unit 5 bank used before the four added questions.
+  const U5_EXPANSION_CUTOFF=Date.parse('2026-11-11T11:16:07Z');
+  const U5_ADDED_IDS=new Set(['U5-REV-EXTRA-PDF-P1-Q13','U5-REV-EXTRA-PDF-P1-Q23','U5-REV-EXTRA-PDF-P1-Q17','U5-REV-EXTRA-PDF-P1-Q25']);
+  function formerU5Requirements(){
+    const current=requirements('u5');
+    if(current?.length!==32||current.filter(q=>U5_ADDED_IDS.has(q.questionId)).length!==4)return null;
+    return current.filter(q=>!U5_ADDED_IDS.has(q.questionId));
+  }
+  function beforeU5Expansion(a){const t=Date.parse(a?.submittedAt||'');return Number.isFinite(t)&&t<=U5_EXPANSION_CUTOFF;}
   function fullReviewResult(id,record){
-    const req=requirements(id),a=record;
+    const a=record;
+    const req=id==='u5'&&Number(a?.total)===28&&beforeU5Expansion(a)?formerU5Requirements():requirements(id);
     if(!req?.length || !a || a.recordKind!=='smart-full-review' ||
       a.trainingId!=='smart-full-review-'+id || a.unitId!==id ||
       a.studyMethod!=='full-original-bank' || Number(a.total)!==req.length ||
@@ -161,16 +171,15 @@
     for(const record of records||[]){
       if(record?.recordKind!=='smart-full-review')continue;
       const result=fullReviewResult(id,record);
-      if(result&&(!best||result.score>best.score||
-        result.score===best.score&&result.submittedAt>best.submittedAt))best=result;
+      if(result&&(!best||Number(result.qualifies)>Number(best.qualifies)||
+        result.qualifies===best.qualifies&&(result.accuracy>best.accuracy||result.accuracy===best.accuracy&&result.submittedAt>best.submittedAt)))best=result;
     }
     return best;
   }
 
   // Credits every correct answer once across all saved attempts, by unit.
   // STEP practice is not a certificate requirement.
-  function progressDetails(id,records=attempts){
-    const req=requirements(id);
+  function progressDetails(id,records=attempts,req=requirements(id)){
     if(!req||!req.length)return {earned:false,answered:0,total:0,correct:0,accuracy:0,remaining:0,incorrect:0,sections:[]};
     const sourceBank=bank(id)||[],titles=new Map();
     sourceBank.forEach(q=>{if(q?.section&&!titles.has(String(q.section)))titles.set(String(q.section),String(q.sectionTitle||q.skill||q.section));});
@@ -250,10 +259,13 @@
     if(!modules[id])return {earned:false,mode:'unsupported',accuracy:0};
     const old=legacyStatus(id,records),check=bestCheck(id,records),progress=cumulativeStatus(id,records),fullReview=bestFullReview(id,records);
     const evidence={progress,best:check,legacy:old,fullReview};
-    const reviewAccuracy=fullReview?.qualifies?progress.accuracy:0;
+    const reviewAccuracy=fullReview?.qualifies?fullReview.accuracy:0;
+    const former=id==='u5'?formerU5Requirements():null;
+    const historical=former?progressDetails(id,(records||[]).filter(beforeU5Expansion),former):null;
     if(old.earned)return {earned:true,mode:'legacy',accuracy:Math.max(old.accuracy,reviewAccuracy),...evidence};
     if(check?.qualifies)return {earned:true,mode:'assessment',accuracy:Math.max(check.accuracy,reviewAccuracy),...evidence};
-    if(fullReview?.qualifies)return {earned:true,mode:'practice-again',accuracy:progress.accuracy,...evidence};
+    if(fullReview?.qualifies)return {earned:true,mode:'practice-again',accuracy:Math.max(progress.accuracy,reviewAccuracy),...evidence};
+    if(historical?.earned)return {earned:true,mode:'legacy',accuracy:historical.accuracy,...evidence};
     if(progress.earned)return {earned:true,mode:'cumulative',accuracy:progress.accuracy,...evidence};
     const exception=interruptionException(id,records);
     if(exception)return {earned:true,mode:'teacher-approved',accuracy:exception.accuracy,...evidence,exception};
