@@ -135,47 +135,7 @@
 
   // Teacher revision supplement (2026-12-07). Kept out of the mastery bank so
   // saved question IDs, cumulative scores and certificates are not affected.
-  function teacherRevisionSupplement(uid){
-    const sets={
-      u5:{
-        questions:[
-          ['The drowsy driver ___.',['fell asleep at the wheel','her finger with a knife','from the toaster'],0,'Drowsy means sleepy. Fell asleep at the wheel means fell asleep while driving.'],
-          ['He plays very ___.',['good','well','goodly'],1,'Well is the adverb of good. It describes how he plays.']
-        ]
-      },
-      u6:{
-        questions:[
-          ['How ___ books do you have?',['much','little','many'],2,'Use how many with plural countable nouns such as books.']
-        ]
-      }
-    };
-    const data=sets[uid];if(!data)return null;
-    const panel=document.createElement('details');panel.className='journey-focus-task teacher-revision-supplement';
-    panel.style.cssText='padding:16px;margin-top:12px;line-height:1.65;text-align:left';
-    panel.dir='ltr';
-    const add=(tag,txt,parent=panel)=>{const node=document.createElement(tag);node.textContent=txt;parent.appendChild(node);return node;};
-    const summary=add('summary','Exam revision · Extra questions');summary.style.cssText='cursor:pointer;font-weight:800';
-    add('p','Optional practice from your teacher’s revision files. Your mastery score and certificate are unchanged.');
-    const questions=add('div','');questions.setAttribute('aria-label','Extra revision questions');
-    function render(){
-      questions.replaceChildren();
-      data.questions.forEach(([prompt,choices,correct,explanation],i)=>{
-        const field=add('fieldset','',questions);field.style.cssText='border:1px solid #c5dce6;border-radius:12px;margin:10px 0;padding:12px;min-width:0';
-        add('legend',(i+1)+'. '+prompt,field);
-        let chosen=-1,done=false;
-        const buttons=choices.map((choice,n)=>{
-          const b=add('button',choice,field);b.type='button';b.className='journey-link-btn';b.style.cssText='display:block;width:100%;margin:6px 0;text-align:left;min-height:44px;white-space:normal';b.setAttribute('aria-pressed','false');
-          b.addEventListener('click',()=>{if(done)return;chosen=n;buttons.forEach((x,j)=>{x.setAttribute('aria-pressed',String(j===n));x.style.outline=j===n?'2px solid #245b8e':'';});confirm.disabled=false;});return b;
-        });
-        const confirm=add('button','Confirm',field);confirm.type='button';confirm.className='journey-main-btn';confirm.disabled=true;
-        const feedback=add('p','',field);feedback.setAttribute('aria-live','polite');
-        confirm.addEventListener('click',()=>{if(chosen<0||done)return;done=true;confirm.disabled=true;buttons.forEach(b=>b.disabled=true);feedback.textContent=(chosen===correct?'Correct! ':'Not quite. Correct answer: '+choices[correct]+'. ')+explanation;});
-      });
-    }
-    render();
-    const retry=add('button','Try again');retry.type='button';retry.className='journey-link-btn';retry.addEventListener('click',render);
-    return panel;
-  }
+
 
   function simplifyUnit4(host,hero,master,uid='u4'){
     const M=window.STEPUP_MASTERY,J=window.STEPUP_JOURNEY;
@@ -244,7 +204,6 @@
       card.append(actions);const back=document.createElement('button');back.type='button';back.className='journey-focus-back-secondary';back.textContent='Back to units';back.addEventListener('click',()=>window.PROVE?.setStudentTab?.('journey'));card.append(back);shell.append(card);
     }
   
-    if(uid==='u5')shell.append(teacherRevisionSupplement(uid));
     host.querySelector('.journey-breadcrumb')?.remove();hero.replaceWith(shell);master.remove();
     host.querySelectorAll('.journey-stops,.journey-celebrate,.sum-card-slot,.u56-full-entry').forEach(el=>el.remove());
   }
@@ -335,7 +294,7 @@
       const button=document.createElement('button');button.type='button';button.className='journey-focus-start';
       button.textContent=window.STEPUP_U56_PRACTICE?.completeUnsaved('u6')?'Retry Saving':window.STEPUP_U56_PRACTICE?.pending('u6')?'Resume Review':'Practice Again · Unit 6';
       button.addEventListener('click',()=>window.STEPUP_U56_PRACTICE?.begin('u6'));
-      entry.append(button);shell.append(entry,teacherRevisionSupplement('u6'));
+      entry.append(button);shell.append(entry);
       host.querySelectorAll('.u56-full-entry').forEach(el=>el.remove());
     }
     const breadcrumb=host.querySelector('.journey-breadcrumb');
