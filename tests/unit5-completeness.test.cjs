@@ -13,6 +13,7 @@ for(const {answered,score} of [{answered:0,score:0},{answered:25,score:25},{answ
  const original=JSON.stringify(records);M.hydrate(records,profile);J.html(records,['u5'],profile);J.openUnit('u5');await wait(150);
  const h=w.document.querySelector('.student-view'),shell=h.querySelector('.journey-focus-shell');assert.ok(shell);assert.equal(h.querySelector('.sum-card-slot'),null);assert.equal(h.querySelector('.u56-full-entry'),null);
  assert.equal(shell.querySelectorAll('.journey-focus-stage').length,6);
+ assert.equal(shell.querySelector('.teacher-revision-supplement'),null);
  assert.equal(shell.querySelector('.journey-focus-head').dataset.ringPct,String(Math.round(score/32*100)));
  const calls=[];J.go=(id,key)=>calls.push(key);J.startStep=()=>calls.push('step');
  for(const label of ['Vocab','Grammar']){shell.querySelector('[data-skill="'+label+'"]').click();for(const b of shell.querySelectorAll('[data-lesson]'))b.click();}
@@ -40,23 +41,24 @@ test('Unit 5 complete bank gives feedback, keeps media and separates STEP from m
   assert.equal(w.STEPUP_U5_STEP.banks.grammar.length,6);assert.equal(w.STEPUP_U5_STEP.banks.fmf.length,6);
   assert.ok(w.STEPUP_U5_STEP.banks.grammar.some(q=>q.skill==='Because'));
   for(const q of Object.values(w.STEPUP_U5_STEP.banks).flat())assert.equal(q.certificate_eligible,false);
+  const practice=M.practiceBank('u5');assert.equal(practice.length,34);
   let visited=0;
-  for(const section of new Set(bank.map(q=>q.section))){
+  for(const section of new Set(practice.map(q=>q.section))){
    J.go('u5',section);if(['reading','listening'].includes(section)){
     if(section==='reading')assert.match(h.textContent,/Phineas P. Gage/);
     else assert.match(h.querySelector('audio').src,/unit-05\/conversation.mp3/);
     J.beginStandardQuiz();
    }
-   const count=bank.filter(q=>q.section===section).length;
+   const count=practice.filter(q=>q.section===section).length;
    for(let i=0;i<count;i++){
-    const q=bank.find(q=>q.prompt===h.querySelector('.journey-question-card h2').textContent);assert.ok(q);
-    const raw=J.data.questions.find(x=>x.question_id===q.id);J.answer((q.answer+1)%4);
+    const q=practice.find(q=>q.prompt===h.querySelector('.journey-question-card h2').textContent);assert.ok(q);
+    const raw=J.data.questions.find(x=>x.question_id===q.id);J.answer((q.answer+1)%q.choices.length);
     assert.match(h.textContent,/Your answer:/);assert.match(h.textContent,/Correct answer:/);assert.ok(h.querySelector('.answer-explanation').textContent.includes(raw.explanation));
     const before=h.innerHTML;J.answer(0);assert.equal(h.innerHTML,before);visited++;
     await J.feedbackNext();
    }
   }
-  assert.equal(visited,32);
+  assert.equal(visited,34);
   assert.ok(fs.statSync(path.join(__dirname,'../assets/audio/mega-goal-1/unit-05/conversation.mp3')).size>10000);
  }finally{dom.window.close();}
 });
