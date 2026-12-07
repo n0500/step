@@ -277,6 +277,7 @@
       else{s+='<div class="fix-check"><small>Check My Understanding · '+(active.tryNo+1)+'/2</small><h3 dir="ltr">'+esc(q.p)+'</h3>';
         if(q.audio){s+='<button type="button" class="fix-listen" data-fix-action="listen">▶ Listen to the short message</button><p class="fix-audio-note" role="status">Listen before choosing your answer.</p>';}
         s+='<div class="fix-options" role="group" aria-label="Check question options">'+q.c.map(function(x,i){return '<button type="button" aria-pressed="false" data-fix-action="choose" data-index="'+i+'">'+String.fromCharCode(65+i)+'. '+esc(x)+'</button>';}).join('')+'</div>'+
+          (window.STEPUP_HINTS?.render({...q,skill:current()?.skill})||'')+
           '<button type="button" class="fix-primary fix-confirm" data-fix-action="confirm" disabled>Confirm Answer</button></div>';
       }
     }else if(active.phase==='feedback'){
