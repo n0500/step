@@ -132,6 +132,60 @@
     return section;
   }
 
+
+  // Teacher revision supplement (2026-12-07). Kept out of the mastery bank so
+  // saved question IDs, cumulative scores and certificates are not affected.
+  function teacherRevisionSupplement(uid){
+    const sets={
+      u5:{
+        questions:[
+          ['The drowsy driver ___.',['fell asleep at the wheel','her finger with a knife','from the toaster'],0,'Drowsy means sleepy. Fell asleep at the wheel means fell asleep while driving.'],
+          ['He plays very ___.',['good','well','goodly'],1,'Well is the adverb of good. It describes how he plays.']
+        ],
+        heading:'The Morning Accident',
+        guide:'Describe when and where the accident happened, what happened next, and how people responded. Use the past simple, while + past continuous, and sequence words.',
+        model:'One morning, while I was driving to work, an accident happened at an intersection. Suddenly, a big truck crashed into a small car. The young driver in the small car did not move, so people called an ambulance. In a few minutes, the ambulance arrived and took him to the hospital. The traffic police asked the truck driver about the accident. He said that he had not seen the young driver.'
+      },
+      u6:{
+        questions:[
+          ['How ___ books do you have?',['much','little','many'],2,'Use how many with plural countable nouns such as books.']
+        ],
+        heading:'A Letter of Advice',
+        guide:'Start with a greeting and show sympathy. Give practical advice using should, could, or had better. End with encouragement and a closing.',
+        model:'Dear Nasser,\n\nI am really sorry to hear about your problem. Please do not worry. It is common for students to find it difficult to make friends at a new school. You should try to make friends in other classes and join study groups. You could play football with other students or spend time with your family. Give yourself more time and be patient.\n\nI hope my advice helps you. Please write to me again if you need more help.\n\nBest wishes,\n(Your name)'
+      }
+    };
+    const data=sets[uid];if(!data)return null;
+    const panel=document.createElement('details');panel.className='journey-focus-task teacher-revision-supplement';
+    panel.style.cssText='padding:16px;margin-top:12px;line-height:1.65;text-align:left';
+    panel.dir='ltr';
+    const add=(tag,txt,parent=panel)=>{const node=document.createElement(tag);node.textContent=txt;parent.appendChild(node);return node;};
+    const summary=add('summary','Exam revision · Extra questions & Writing');summary.style.cssText='cursor:pointer;font-weight:800';
+    add('p','Optional practice from your teacher’s revision files. Your mastery score and certificate are unchanged.');
+    const questions=add('div','');questions.setAttribute('aria-label','Extra revision questions');
+    function render(){
+      questions.replaceChildren();
+      data.questions.forEach(([prompt,choices,correct,explanation],i)=>{
+        const field=add('fieldset','',questions);field.style.cssText='border:1px solid #c5dce6;border-radius:12px;margin:10px 0;padding:12px;min-width:0';
+        add('legend',(i+1)+'. '+prompt,field);
+        let chosen=-1,done=false;
+        const buttons=choices.map((choice,n)=>{
+          const b=add('button',choice,field);b.type='button';b.className='journey-link-btn';b.style.cssText='display:block;width:100%;margin:6px 0;text-align:left;min-height:44px;white-space:normal';b.setAttribute('aria-pressed','false');
+          b.addEventListener('click',()=>{if(done)return;chosen=n;buttons.forEach((x,j)=>{x.setAttribute('aria-pressed',String(j===n));x.style.outline=j===n?'2px solid #245b8e':'';});confirm.disabled=false;});return b;
+        });
+        const confirm=add('button','Confirm',field);confirm.type='button';confirm.className='journey-main-btn';confirm.disabled=true;
+        const feedback=add('p','',field);feedback.setAttribute('aria-live','polite');
+        confirm.addEventListener('click',()=>{if(chosen<0||done)return;done=true;confirm.disabled=true;buttons.forEach(b=>b.disabled=true);feedback.textContent=(chosen===correct?'Correct! ':'Not quite. Correct answer: '+choices[correct]+'. ')+explanation;});
+      });
+    }
+    render();
+    const retry=add('button','Try again');retry.type='button';retry.className='journey-link-btn';retry.addEventListener('click',render);
+    add('h3','Writing • '+data.heading);add('p',data.guide);
+    const writing=add('details','');add('summary','Show model answer',writing);
+    const model=add('p',data.model,writing);model.style.whiteSpace='pre-wrap';
+    return panel;
+  }
+
   function simplifyUnit4(host,hero,master,uid='u4'){
     const M=window.STEPUP_MASTERY,J=window.STEPUP_JOURNEY;
     if(!M)return;
@@ -199,6 +253,7 @@
       card.append(actions);const back=document.createElement('button');back.type='button';back.className='journey-focus-back-secondary';back.textContent='Back to units';back.addEventListener('click',()=>window.PROVE?.setStudentTab?.('journey'));card.append(back);shell.append(card);
     }
   
+    if(uid==='u5')shell.append(teacherRevisionSupplement(uid));
     host.querySelector('.journey-breadcrumb')?.remove();hero.replaceWith(shell);master.remove();
     host.querySelectorAll('.journey-stops,.journey-celebrate,.sum-card-slot,.u56-full-entry').forEach(el=>el.remove());
   }
@@ -282,6 +337,16 @@
       shell.appendChild(complete?completeCard():taskCard(primaryTask||(review ? {title:'All answers correct',meta:'Review complete',detail:'You can revisit any skill above. Your saved answers and certificates are kept.',action:"PROVE.setStudentTab('journey')",button:'Back to units'} : {eyebrow:'Next',title:'Continue your journey',meta:'2–4 min',detail:'One small step at a time.',action:"PROVE.setStudentTab('journey')",button:'Continue'})));
     }
 
+    const u6=window.STEPUP_JOURNEY?.data?.units?.find(u=>u.id==='u6'&&u.title===unitTitle);
+    if(u6){
+      // Make the existing full review available even before earning a certificate.
+      const entry=document.createElement('section');entry.className='journey-focus-task';
+      const button=document.createElement('button');button.type='button';button.className='journey-focus-start';
+      button.textContent=window.STEPUP_U56_PRACTICE?.pending('u6')?'Resume Review':'Practice Again · Unit 6';
+      button.addEventListener('click',()=>window.STEPUP_U56_PRACTICE?.begin('u6'));
+      entry.append(button);shell.append(entry,teacherRevisionSupplement('u6'));
+      host.querySelectorAll('.u56-full-entry').forEach(el=>el.remove());
+    }
     const breadcrumb=host.querySelector('.journey-breadcrumb');
     if(breadcrumb) breadcrumb.remove();
     hero.replaceWith(shell);
