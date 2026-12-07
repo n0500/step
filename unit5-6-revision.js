@@ -80,6 +80,22 @@
     return q;
   });
   if(new Set(revised.concat(extra).filter(q=>q.unit_id==='MG1_U5').map(q=>q.question_id)).size!==32)throw Error('Unit 5 must have 32 unique questions');
-  j.data.questions=revised.concat(extra);
+  // Previously standalone revision questions now appear in ordinary skill
+  // practice. They remain unscored for mastery so existing results are intact.
+  const integrated=[
+    {u:5,m:1,key:'U5-INTEGRATED-ACCIDENT',skill:'Accident expressions',prompt:'The drowsy driver ___.',choices:['fell asleep at the wheel','her finger with a knife','from the toaster'],correct:0,explanation:'Drowsy means sleepy. Fell asleep at the wheel means fell asleep while driving.'},
+    {u:5,m:4,key:'U5-INTEGRATED-ADVERB',skill:'FMF • Adverbs',prompt:'He plays very ___.',choices:['good','well','goodly'],correct:1,explanation:'Well is the adverb of good. It describes how he plays.'},
+    {u:6,m:4,key:'U6-INTEGRATED-QUANTITY',skill:'FMF • How Many',prompt:'How ___ books do you have?',choices:['much','little','many'],correct:2,explanation:'Use how many with plural countable nouns such as books.'}
+  ].map(item=>{
+    const unit=j.data.units.find(u=>Number(u.number)===item.u);
+    const mission=unit?.missions.find(m=>m.id==='m'+item.m);
+    const template=revised.find(q=>q.unit_id==='MG1_U'+item.u&&q.mission===mission?.source&&q.stage==='Mastery');
+    if(!template)throw Error('Missing integrated practice template '+item.key);
+    const q={...template,question_id:item.key,skill:item.skill,prompt:item.prompt,correct_option_id:'opt_'+['a','b','c'][item.correct],explanation:item.explanation,hint:item.explanation,source_type:'Teacher-supplied revision question',source_ref:'Existing Exam revision practice',source_original_text:item.prompt,certificate_eligible:false,integrated_practice:true,mastery_points:0};
+    ['a','b','c'].forEach((letter,i)=>{q['option_'+letter+'_text']=item.choices[i]});
+    delete q.option_d_id;delete q.option_d_text;delete q.context_excerpt;delete q.context_match;delete q.context_paragraph;
+    return q;
+  });
+  j.data.questions=revised.concat(extra,integrated);
   window.STEPUP_U56_REVISION={ready:true,total:staged.size+extra.length,byUnit:{...byUnit,u5:byUnit.u5+extra.length},sourceNames};
 })();
