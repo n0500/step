@@ -37,7 +37,7 @@ test('Unit 5 primary flow is continuous; preview and deployment include complete
   const index=source('index.html'),preview=source('unit5-teacher-preview.html');
   assert.ok(focus.includes('u5-simple-actions'));
   assert.ok(focus.includes('Start Learning'));
-  assert.ok(focus.includes("STEPUP_U56_PRACTICE?.begin('u5')"));
+  assert.ok(focus.includes("STEPUP_U56_PRACTICE?.begin(uid)"));
   assert.ok(review.includes("unit==='u5'?'':(groupDone"));
   assert.ok(review.includes('Next Question'));
   assert.ok(index.indexOf('unit5-vocabulary.js')>index.indexOf('unit5-6-content.js'));
