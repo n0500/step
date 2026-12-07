@@ -249,7 +249,7 @@
   function contextHTML(sectionKey, q){
     const content = questionContext(sectionKey, q);
     if (content.context) return `<section class="u1-review-context"><h3>${esc(content.contextTitle)}</h3><div class="journey-passage" dir="ltr">${content.context.split(/\n\s*\n/).map(p => `<p>${esc(p)}</p>`).join('')}</div></section>`;
-    if (content.audio) return `<section class="u1-review-context"><h3>Listening</h3><p>Listen before answering. You can replay the audio for every question.</p><div class="u1-audio-controls"><button type="button" class="journey-audio-btn" onclick="STEPUP_U1_REVIEW.playAudio()">▶ Play / replay audio</button><button type="button" class="journey-link-btn" onclick="STEPUP_U1_REVIEW.stopAudio()">Stop audio</button></div><p class="u1-audio-status" role="status" aria-live="polite"></p><details><summary>Show transcript for practice</summary><p dir="ltr">${esc(content.audio)}</p></details></section>`;
+    if (content.audio) return `<section class="u1-review-context"><h3>Listening · Practice recording</h3><p>Listen to the practice passage (device-generated voice). Replay anytime.</p><div class="u1-audio-controls"><button type="button" class="journey-audio-btn" onclick="STEPUP_U1_REVIEW.playAudio()">▶ Play / replay audio</button><button type="button" class="journey-link-btn" onclick="STEPUP_U1_REVIEW.stopAudio()">Stop audio</button></div><p class="u1-audio-status" role="status" aria-live="polite"></p><details><summary>Show transcript for practice</summary><p dir="ltr">${esc(content.audio)}</p></details></section>`;
     return '';
   }
 

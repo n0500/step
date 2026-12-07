@@ -32,6 +32,8 @@ on:
       - 'tests/unit2-review-media.test.cjs'
       - 'tests/unit3-review-media.test.cjs'
       - 'unit3-review-all.js'
+      - 'stepup-student-audio.js'
+      - 'assets/audio/mega-goal-1/unit-02/conversation.mp3'
       - 'stepup-bilingual-hints.js'
       - 'tests/stepup-bilingual-hints.test.cjs'
       - 'app.js'
@@ -69,6 +71,7 @@ jobs:
           node --check unit3-review-all.js
           node --check app.js
           node --check stepup-bilingual-hints.js
+          node --check stepup-student-audio.js
       - name: Full review recovery and historical certificate checks
         run: node --test tests/unit5-6-practice-save-recovery.test.cjs
       - name: Student flows and review regression tests
