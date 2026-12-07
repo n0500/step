@@ -133,20 +133,17 @@
   }
 
 
-  // Teacher revision supplement (2026-12-07). Kept out of the mastery bank so
-  // saved question IDs, cumulative scores and certificates are not affected.
-
-
+  // Shared compact skill roadmap for Units 4–6, using saved mastery evidence.
   function simplifyUnit4(host,hero,master,uid='u4'){
     const M=window.STEPUP_MASTERY,J=window.STEPUP_JOURNEY;
     if(!M)return;
     const unit=J.data.units.find(u=>u.id===uid);
     const d=M.progressDetails(uid),earned=M.studentStatus(uid).earned;
-    const labels={'core-1':'Real Talk','core-2':uid==='u5'?'Reflexive Pronouns':'Passive','core-3':uid==='u5'?'Because / So · So / Neither':'Comparisons','core-4':'Functions',reading:'Reading','core-5':'Vocabulary',listening:'Listening'};
+    const labels={'core-1':'Real Talk','core-2':uid==='u6'?'Giving Advice':uid==='u5'?'Reflexive Pronouns':'Passive','core-3':uid==='u6'?'Two- and Three-Word Verbs':uid==='u5'?'Because / So · So / Neither':'Comparisons','core-4':'Functions',reading:'Reading','core-5':'Vocabulary',listening:'Listening'};
     const groups=[['Vocab',['core-1','core-5']],['Grammar',['core-2','core-3']],['Functions',['core-4']],['Read',['reading']],['Listen',['listening']]];
     const summary=keys=>keys.reduce((a,key)=>{const s=d.sections.find(s=>s.key===key);if(s)for(const k of ['correct','total','answered','incorrect','remaining'])a[k]+=s[k];return a;},{correct:0,total:0,answered:0,incorrect:0,remaining:0});
     const shell=document.createElement('div');shell.className='journey-focus-shell';shell.dataset.unit=uid;
-    shell.innerHTML=`<section class="journey-focus-head" data-review-unit="${uid}" data-ring-pct="${Math.round(d.accuracy)}" data-ring-label="mastery"><div class="journey-focus-head-copy"><span>Unit ${unit.number} • Review</span><h1>${unit.title}</h1><p>${uid==='u5'?'Complete the unit questions in one sequence. Your progress is saved.':'Review each skill and practise any answers you missed.'}</p></div><div class="journey-focus-progress-row"><strong>${d.answered}/${d.total} questions answered</strong></div><div class="u2-progress-stats"><span><b>${d.answered}/${d.total}</b><small>Questions answered</small></span><span><b>${d.correct}/${d.total}</b><small>Mastery · ${Math.round(d.accuracy)}%</small></span></div><small class="journey-review-skill-count">${groups.filter(g=>{const s=summary(g[1]);return s.total&&s.correct===s.total;}).length} of 5 skills correct · Tap a skill to review</small><div class="sxc-u2-award ${earned?'unlocked':''}"><span class="sxc-u2-award-icon">${earned?'🏆':'◇'}</span><div><b>${earned?'Certificate unlocked':'Certificate goal · 80%'}</b><small>Cumulative accuracy · ${d.accuracy}%</small></div></div></section>`;
+    shell.innerHTML=`<section class="journey-focus-head" data-review-unit="${uid}" data-ring-pct="${Math.round(d.accuracy)}" data-ring-label="mastery"><div class="journey-focus-head-copy"><span>Unit ${unit.number} • Review</span><h1>${unit.title}</h1><p>${['u5','u6'].includes(uid)?'Complete the unit questions in one sequence. Your progress is saved.':'Review each skill and practise any answers you missed.'}</p></div><div class="journey-focus-progress-row"><strong>${d.answered}/${d.total} questions answered</strong></div><div class="u2-progress-stats"><span><b>${d.answered}/${d.total}</b><small>Questions answered</small></span><span><b>${d.correct}/${d.total}</b><small>Mastery · ${Math.round(d.accuracy)}%</small></span></div><small class="journey-review-skill-count">${groups.filter(g=>{const s=summary(g[1]);return s.total&&s.correct===s.total;}).length} of 5 skills correct · Tap a skill to review</small><div class="sxc-u2-award ${earned?'unlocked':''}"><span class="sxc-u2-award-icon">${earned?'🏆':'◇'}</span><div><b>${earned?'Certificate unlocked':'Certificate goal · 80%'}</b><small>Cumulative accuracy · ${d.accuracy}%</small></div></div></section>`;
     const roadmap=document.createElement('div');roadmap.className='journey-focus-roadmap';roadmap.dataset.reviewUnit=uid;roadmap.setAttribute('aria-label','Unit '+unit.number+' skills');
     const choose=document.createElement('section');choose.className='journey-focus-task';choose.hidden=true;
     groups.forEach(([label,keys],i)=>{
@@ -160,12 +157,14 @@
         choose.scrollIntoView?.({block:'nearest',behavior:'smooth'});
       });roadmap.append(b);
     });
-    const step=document.createElement('button');step.type='button';step.className='journey-focus-stage'+(host.querySelector('.journey-stop.done[onclick*="startStep"]')?' done':'');step.dataset.skill='STEP';step.innerHTML='<span class="journey-focus-dot">⚡</span><small>STEP</small><em class="journey-review-status">Optional</em>';if(uid==='u5'){
-      const completed=!!(window.STEPUP_MASTERY?.studentStatus(uid)?.earned)||d.remaining===0;
+    const step=document.createElement('button');step.type='button';step.className='journey-focus-stage'+(host.querySelector('.journey-stop.done[onclick*="startStep"]')?' done':'');step.dataset.skill='STEP';step.innerHTML='<span class="journey-focus-dot">⚡</span><small>STEP</small><em class="journey-review-status">Optional</em>';if(['u5','u6'].includes(uid)){
+      // Preserve the previous Unit 6 listening-based STEP unlock as well as
+      // the full-unit completion path; no existing earned access is removed.
+      const completed=earned||d.remaining===0||(uid==='u6'&&!!host.querySelector('.journey-stop[onclick*="startStep"]'));
       step.disabled=!completed;
       step.setAttribute('aria-label',completed?'STEP Practice after completing unit skills':'STEP Practice unlocks after finishing unit skills');
       step.querySelector('.journey-review-status').textContent=completed?'Ready':'Finish skills first';
-      step.addEventListener('click',()=>{if(completed)J.startStep(uid,'grammar');});
+      step.addEventListener('click',()=>{if(completed){if(uid==='u5')J.startStep(uid,'grammar');else J.startStep(uid);}});
     }else step.addEventListener('click',()=>J.startStep(uid));roadmap.append(step);
     shell.append(roadmap,choose);
     if(false&&uid==='u5'&&window.STEPUP_U5_LIVE){const live=document.createElement('button');live.type='button';live.className='journey-link-btn';live.textContent='FMF Live Lesson · Learn + Quick Check + Exit Ticket';live.addEventListener('click',()=>window.STEPUP_U5_LIVE.openStudent());shell.append(live);}
@@ -180,18 +179,18 @@
       <button type="button" class="journey-link-btn" onclick="STEPUP_JOURNEY.startStep('u5','grammar')">Practise all three grammar topics</button></div>`;
       shell.append(guide);
     }
-    if(uid==='u5'){
+    if(['u5','u6'].includes(uid)){
       // Keep the familiar skill roadmap directly below the unit header.
-      // Both actions use the existing continuous 28-question bank, not per-skill stops.
+      // Both actions use the existing continuous unit practice, preserving saved runs.
       const controls=document.createElement('section');
-      controls.className='journey-focus-task u5-simple-actions';
+      controls.className='journey-focus-task u5-simple-actions unit-simple-actions';
       controls.style.cssText='display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:16px;margin-top:12px';
       const start=document.createElement('button');start.type='button';start.className='journey-focus-start';
-      start.style.cssText='flex:1 1 190px;min-height:48px';start.textContent=window.STEPUP_U56_PRACTICE?.completeUnsaved('u5')?'Retry Saving':window.STEPUP_U56_PRACTICE?.pending('u5')?'Resume Review':'Start Learning';
-      start.addEventListener('click',()=>window.STEPUP_U56_PRACTICE?.begin('u5'));
+      start.style.cssText='flex:1 1 190px;min-height:48px';start.textContent=window.STEPUP_U56_PRACTICE?.completeUnsaved(uid)?'Retry Saving':window.STEPUP_U56_PRACTICE?.pending(uid)?'Resume Review':'Start Learning';
+      start.addEventListener('click',()=>window.STEPUP_U56_PRACTICE?.begin(uid));
       const again=document.createElement('button');again.type='button';again.className='journey-link-btn';
-      again.style.cssText='flex:1 1 190px;min-height:48px';again.textContent=window.STEPUP_U56_PRACTICE?.completeUnsaved('u5')?'Retry Saving':'Practice Again';
-      again.addEventListener('click',()=>window.STEPUP_U56_PRACTICE?.begin('u5'));
+      again.style.cssText='flex:1 1 190px;min-height:48px';again.textContent=window.STEPUP_U56_PRACTICE?.completeUnsaved(uid)?'Retry Saving':'Practice Again';
+      again.addEventListener('click',()=>window.STEPUP_U56_PRACTICE?.begin(uid));
       controls.append(start,again);
       if(earned){const certificate=document.createElement('button');certificate.type='button';certificate.className='journey-link-btn';certificate.textContent='View Certificate';certificate.addEventListener('click',()=>M.viewCertificate(uid));controls.append(certificate);}
       shell.append(controls);
@@ -215,7 +214,7 @@
     if(!host||!hero||!master||host.querySelector('.journey-focus-shell')) return;
 
     const unitTitle=text(hero.querySelector('h1'));
-    const compactUnit=window.STEPUP_JOURNEY?.data?.units?.find(u=>['u4','u5'].includes(u.id)&&u.title===unitTitle);
+    const compactUnit=window.STEPUP_JOURNEY?.data?.units?.find(u=>['u4','u5','u6'].includes(u.id)&&u.title===unitTitle);
     if(compactUnit){
       simplifyUnit4(host,hero,master,compactUnit.id);return;
     }
@@ -287,16 +286,6 @@
       shell.appendChild(complete?completeCard():taskCard(primaryTask||(review ? {title:'All answers correct',meta:'Review complete',detail:'You can revisit any skill above. Your saved answers and certificates are kept.',action:"PROVE.setStudentTab('journey')",button:'Back to units'} : {eyebrow:'Next',title:'Continue your journey',meta:'2–4 min',detail:'One small step at a time.',action:"PROVE.setStudentTab('journey')",button:'Continue'})));
     }
 
-    const u6=window.STEPUP_JOURNEY?.data?.units?.find(u=>u.id==='u6'&&u.title===unitTitle);
-    if(u6){
-      // Make the existing full review available even before earning a certificate.
-      const entry=document.createElement('section');entry.className='journey-focus-task';
-      const button=document.createElement('button');button.type='button';button.className='journey-focus-start';
-      button.textContent=window.STEPUP_U56_PRACTICE?.completeUnsaved('u6')?'Retry Saving':window.STEPUP_U56_PRACTICE?.pending('u6')?'Resume Review':'Practice Again · Unit 6';
-      button.addEventListener('click',()=>window.STEPUP_U56_PRACTICE?.begin('u6'));
-      entry.append(button);shell.append(entry);
-      host.querySelectorAll('.u56-full-entry').forEach(el=>el.remove());
-    }
     const breadcrumb=host.querySelector('.journey-breadcrumb');
     if(breadcrumb) breadcrumb.remove();
     hero.replaceWith(shell);
