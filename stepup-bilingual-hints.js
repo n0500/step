@@ -23,7 +23,7 @@
   [/should|negative advice|giving advice/i,'Giving advice','Should and should not give recommendations. They are followed by the base verb.','should للنصيحة، وshould not للنصيحة بتجنب شيء. يليهما الفعل الأساسي دون to.','You should revise. You should not rush.','ينبغي أن تراجعي، وألا تتعجلي.'],
   [/phrasal|two.and.three.word|multi.word/i,'Phrasal verbs','A verb with a particle can have a different meaning from the verb alone. Read the whole expression.','قد يتغير معنى الفعل عند إضافة حرف أو كلمة إليه؛ افهمي التعبير كاملاً داخل الجملة.','Please turn off the light before leaving.','أطفئي الضوء قبل المغادرة.'],
   [/how much|how many|a little|a few|quantity|quantities|countable/i,'Quantities','Decide whether the noun is countable or uncountable. Use many/few with plural countable nouns, much/little with uncountable nouns.','حددي هل الاسم معدود أم غير معدود. many وfew مع الجمع المعدود، وmuch وlittle مع غير المعدود.','How many pencils? How much juice? A few apples; a little milk.','كم قلماً؟ كم عصيراً؟ بضع تفاحات؛ قليل من الحليب.'],
-  [/time clause/i,'Time clauses','In a future time clause after when or before, normally use the present simple rather than will.','في الجملة الزمنية الدالة على المستقبل بعد when أو before نستخدم غالباً المضارع البسيط بدلاً من will.','When class ends, I will call you.','عندما تنتهي الحصة سأتصل بك.'],
+  [/time clause/i,'Time clauses','Use when to connect a time or situation to another event. In future time clauses, normally use the present simple rather than will.','نستخدم when لربط حدث أو موقف بزمنه. وفي الجملة الزمنية الدالة على المستقبل نستخدم غالباً المضارع البسيط بدلاً من will.','When class ends, I will call you.','عندما تنتهي الحصة سأتصل بك.'],
   [/adverb|manner/i,'Adjectives and adverbs','An adjective describes a noun; an adverb often describes how an action happens. Some adverbs do not end in -ly.','الصفة تصف اسماً، والظرف غالباً يصف كيفية حدوث الفعل. بعض الظروف لا تنتهي بـ ly.','She is a quiet student. She speaks quietly.','هي طالبة هادئة. تتحدث بهدوء.'],
   [/directions|imperative/i,'Imperatives and directions','Use the base verb to give an instruction. Use do not + base verb for a negative instruction.','نستخدم الفعل الأساسي للأمر أو لإعطاء التعليمات، وdo not مع الفعل الأساسي للنهي.','Open the window. Do not touch the glass.','افتحي النافذة. لا تلمسي الزجاج.'],
   [/preposition.*time/i,'Prepositions of time','Use at for clock times, on for days or dates, and in for longer periods.','at للوقت المحدد، وon للأيام والتواريخ، وin للشهور والفترات الأطول.','At six; on Friday; in July.','الساعة السادسة؛ يوم الجمعة؛ في يوليو.'],
@@ -64,6 +64,8 @@
  function topic(q){
    const p=String(q?.prompt||q?.p||'');const c=Array.isArray(q?.choices)?q.choices:Array.isArray(q?.c)?q.c:[q?.option_a_text,q?.option_b_text,q?.option_c_text,q?.option_d_text].filter(Boolean);
    const all=c.join(' ').toLowerCase();
+   const skill=String(q?.skill||q?.sectionTitle||q?.section||'');
+   if(/reading|listening|vocab|real talk|accident expressions|conversation comprehension/i.test(skill)&&!/^grammar|^fmf/i.test(skill))return skill;
    if(/\bhad better\b/i.test(p))return 'Had Better';
    if(/\bought\s+to\b/i.test(p)||/\bought not\b/.test(all))return 'Ought To';
    if(/\bmust(?:n.t| not)?\b/i.test(p)||/\bmust\b/.test(all))return 'Must';
