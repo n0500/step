@@ -87,3 +87,28 @@ for(const unit of ['u4','u5','u6']){
     }
   });
 }
+
+
+test('Unit 5 preserves verified pre-expansion certificates without granting new 28-question certificates',()=>{
+  const dom=new JSDOM('<div id="app"><section class="student-view"></section></div>',{url:'https://n0500.github.io/step/',runScripts:'outside-only',virtualConsole:new VirtualConsole()});
+  const w=dom.window;
+  try{
+    for(const file of ['journey-engine.js','unit5-step-compilations.js','unit5-6-content.js','unit5-6-revision.js','stepup-mastery.js'])
+      w.eval(fs.readFileSync(path.join(__dirname,'..',file),'utf8'));
+    const M=w.STEPUP_MASTERY,bank=M.bank('u5');
+    assert.equal(bank.length,32);
+    const old=bank.filter(q=>!q.id.startsWith('U5-REV-EXTRA-'));
+    assert.equal(old.length,28);
+    const before='2026-11-10T12:00:00Z',after='2026-11-12T12:00:00Z';
+    const record=(date,correct=23)=>({recordKind:'smart-full-review',trainingId:'smart-full-review-u5',unitId:'u5',studyMethod:'full-original-bank',total:28,score:correct,percentage:Math.round(correct*100/28),submittedAt:date,answers:old.map((q,i)=>({section:q.section,question_id:q.id,correct:i<correct}))});
+    assert.equal(M.status('u5',[record(before)]).earned,true);
+    assert.equal(M.status('u5',[record(before,22)]).earned,false);
+    assert.equal(M.status('u5',[record(after)]).earned,false);
+    const invalid=record(before);invalid.answers[0].question_id='unknown';assert.equal(M.fullReviewResult('u5',invalid),null);
+    const historical=old.map((q,i)=>({recordKind:'question',examUnit:'u5',examSection:q.section,questionId:q.id,correct:i<23,submittedAt:before}));
+    assert.equal(M.status('u5',historical).earned,true);
+    assert.equal(M.status('u5',historical.map(a=>({...a,submittedAt:after}))).earned,false);
+    const newer={...record(after),total:32,score:25,percentage:78,answers:bank.map((q,i)=>({section:q.section,question_id:q.id,correct:i<25}))};
+    assert.equal(M.status('u5',[record(before),newer]).earned,true);
+  }finally{dom.window.close();}
+});
