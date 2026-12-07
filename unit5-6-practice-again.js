@@ -18,27 +18,30 @@
   function host(){return document.querySelector('.student-view');}
   function currentRun(unit){var b=bank(unit),r=load(unit);return valid(r,b)?r:null;}
   function hasPending(unit){var r=currentRun(unit);return !!(r&&r.keys.some(function(k){return !r.answers[k];}));}
+  function hasCompleteUnsaved(unit){var r=currentRun(unit);return !!(r&&position(r)===-1);}
   function banner(){
     var h=host(),hero=h&&h.querySelector('.journey-unit-hero'),heading=hero&&hero.querySelector('h1');
     if(!hero||!heading||hero.getAttribute('data-u56-full-button')==='1')return;
     var u=window.STEPUP_JOURNEY?.data?.units?.find(function(x){return x.title===heading.textContent.trim();});
     if(!u||!allowed[u.id])return;
     var status=window.STEPUP_MASTERY?.studentStatus(u.id);
-    if(!['u4','u5'].includes(u.id)&&!status?.earned&&!hasPending(u.id))return;
+    if(!['u4','u5'].includes(u.id)&&!status?.earned&&!hasPending(u.id)&&!hasCompleteUnsaved(u.id))return;
     hero.setAttribute('data-u56-full-button','1');
-    var id=u.id,desc=hasPending(id)?'Resume your saved full review.':'Optional extra practice: review all '+bank(id).length+' questions at your own pace.';
-    hero.insertAdjacentHTML('afterend','<section class="u56-full-entry" style="margin:14px 0;padding:15px;border:1px solid #d0e1eb;border-radius:16px;background:#f5faff"><strong>Review &amp; Practice • Unit '+esc(u.number)+'</strong><p style="margin:8px 0">'+esc(desc)+'</p><button type="button" style="min-height:46px;padding:11px 17px;border:0;border-radius:12px;background:#245b8e;color:#fff;font-weight:800" onclick="STEPUP_U56_PRACTICE.begin(\''+id+'\')">'+(hasPending(id)?'Resume Review':'Practice Again')+'</button></section>');
+    var id=u.id,unsaved=hasCompleteUnsaved(id),desc=unsaved?'Your answers are complete on this device. Retry saving your result.':hasPending(id)?'Resume your saved full review.':'Optional extra practice: review all '+bank(id).length+' questions at your own pace.';
+    hero.insertAdjacentHTML('afterend','<section class="u56-full-entry" style="margin:14px 0;padding:15px;border:1px solid #d0e1eb;border-radius:16px;background:#f5faff"><strong>Review &amp; Practice • Unit '+esc(u.number)+'</strong><p style="margin:8px 0">'+esc(desc)+'</p><button type="button" style="min-height:46px;padding:11px 17px;border:0;border-radius:12px;background:#245b8e;color:#fff;font-weight:800" onclick="STEPUP_U56_PRACTICE.begin(\''+id+'\')">'+(unsaved?'Retry Saving':hasPending(id)?'Resume Review':'Practice Again')+'</button></section>');
   }
   function begin(unit){
-    if(!allowed[unit])return;
+    if(!allowed[unit]||saving)return;
     var b=bank(unit),id=uid(),h=host();
     if(!h||!b.length||!id){if(h)h.innerHTML='<section class="journey-content-card">Sign in to review this unit.</section>';return;}
     var r=currentRun(unit);
-    if(!r||!r.keys.some(function(k){return !r.answers[k];})){
+    if(!r){
       r={uid:id,unit:unit,runId:Date.now()+'-'+Math.random().toString(36).slice(2),startedAt:new Date().toISOString(),keys:listKeys(b),answers:{}};
       if(!store(unit,r)){h.innerHTML='<section class="journey-content-card">Unable to save local progress. Please enable local storage and try again.</section>';return;}
     }
-    live={uid:id,unit:unit,runId:r.runId};chosen=null;render(unit);
+    live={uid:id,unit:unit,runId:r.runId};chosen=null;
+    if(position(r)===-1){finish(unit);return;}
+    render(unit);
   }
   function active(unit){var r=currentRun(unit);return !!(live&&r&&live.uid===uid()&&live.unit===unit&&live.runId===r.runId);}
   function position(r){return r.keys.findIndex(function(k){return !r.answers[k];});}
@@ -152,10 +155,10 @@
         '<button class="journey-main-btn" onclick="STEPUP_U56_PRACTICE.retry(\''+unit+'\')">Retry Saving</button></section>';
     }finally{saving=false;}
   }
-  function retry(unit){if(!allowed[unit])return;live={uid:uid(),unit:unit,runId:currentRun(unit)?.runId};finish(unit);}
+  function retry(unit){if(!allowed[unit]||saving)return;live={uid:uid(),unit:unit,runId:currentRun(unit)?.runId};finish(unit);}
   function exit(unit){live=null;chosen=null;if(allowed[unit])window.STEPUP_JOURNEY?.openUnit(unit);}
   window.STEPUP_U56_PRACTICE={begin:begin,render:render,select:select,confirm:confirm,next:next,finish:finish,retry:retry,exit:exit,
-    isActive:active,pending:hasPending,bank:bank};
+    isActive:active,pending:hasPending,completeUnsaved:hasCompleteUnsaved,bank:bank};
   var oldOpen=window.STEPUP_JOURNEY?.openUnit;
   if(typeof oldOpen==='function'){
     window.STEPUP_JOURNEY.openUnit=function(){var res=oldOpen.apply(this,arguments);banner();return res;};
