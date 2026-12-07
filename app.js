@@ -15,14 +15,16 @@
   const nowISO = () => new Date().toISOString();
   const fmtTime = sec => `${Math.floor(sec/60)}:${String(sec%60).padStart(2,"0")}`;
   const slug = s => String(s).toLowerCase().trim().replace(/\s+/g," ").replace(/[^\p{L}\p{N}]+/gu,"-").replace(/^-|-$/g,"");
-  // Revision 5 publishes the completed Unit 5 to all existing classes.
-  // Persisted teacher choices made AFTER this release remain authoritative.
-  const UNIT_ACCESS_RELEASE = 5;
+  // Release 6 opens the completed Unit 6 for the three designated classes.
+  // Persisted teacher choices made after this release remain authoritative.
+  const UNIT_ACCESS_RELEASE = 6;
+  const U6_RELEASE_CLASSES = new Set(['MG1-2DYU','MG1-KRCT','MG1-Z7PI']);
   function releasedOpenUnitIds(record){
     const ids=[...(record?.openUnits||["u1"])];
     const release=Number(record?.unitAccessRelease||0);
     if(release<3&&!ids.includes("u3"))ids.push("u3");
     if(release<5&&!ids.includes("u5"))ids.push("u5");
+    if(release<6&&U6_RELEASE_CLASSES.has(String(record?.code||"").trim().toUpperCase())&&!ids.includes("u6"))ids.push("u6");
     if(!ids.includes("u1"))ids.unshift("u1");
     return [...new Set(ids)].sort((a,b)=>Number(a.slice(1))-Number(b.slice(1)));
   }
@@ -534,7 +536,7 @@
   }
   function unitById(id){
     const legacy=DATA.units.find(u=>u.id===id)||null;
-    if((legacy?.trainings||[]).length||!["u3","u4"].includes(id))return legacy;
+    if((legacy?.trainings||[]).length||!["u3","u4","u6"].includes(id))return legacy;
     const journey=window.STEPUP_JOURNEY?.data?.units?.find(u=>u.id===id);
     // Class Mode expects a trainings array even for journey-only units.
     return journey?{...journey,trainings:journey.trainings||[]}:legacy;
@@ -547,6 +549,7 @@
     if(unit?.id==="u4")return window.STEPUP_U4_READY===true;
     // Unit 5 is a complete FMF live lesson + student practice; access remains teacher-controlled.
     if(unit?.id==="u5")return !!window.STEPUP_U5_LIVE && !!window.STEPUP_U5_STEP;
+    if(unit?.id==="u6")return window.STEPUP_U56_CONTENT?.u6?.ready===true && !!window.STEPUP_JOURNEY?.data?.units?.find(u=>u.id==="u6");
     return false;
   }
   function openUnitsForClass(cls){
