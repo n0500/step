@@ -322,7 +322,7 @@
   function renderChallenge(){
     if(!challenge)return;var h=document.querySelector('.student-view');if(!h)return;
     var q=Q[challenge.unit][challenge.pos];
-    h.innerHTML='<section class="smart-results"><small>Extra Challenge · optional · '+(challenge.pos+1)+'/5</small><h2>'+el(q.p)+'</h2><div class="smart-challenge-options">'+q.c.map(function(x,i){return '<button type="button" aria-pressed="false" onclick="STEPUP_SMART.challengeSelect('+i+')">'+String.fromCharCode(65+i)+'. '+el(x)+'</button>';}).join('')+'</div><button type="button" class="smart-confirm" disabled onclick="STEPUP_SMART.challengeConfirm()">Confirm Answer</button><p>No effect on your certificate.</p><button type="button" class="smart-skip" onclick="STEPUP_SMART.openUnit(\''+challenge.unit+'\')">Exit challenge</button></section>';
+    h.innerHTML='<section class="smart-results"><small>Extra Challenge · optional · '+(challenge.pos+1)+'/5</small><h2>'+el(q.p)+'</h2><div class="smart-challenge-options">'+q.c.map(function(x,i){return '<button type="button" aria-pressed="false" onclick="STEPUP_SMART.challengeSelect('+i+')">'+String.fromCharCode(65+i)+'. '+el(x)+'</button>';}).join('')+'</div>'+(window.STEPUP_HINTS?.render(q)||'')+'<button type="button" class="smart-confirm" disabled onclick="STEPUP_SMART.challengeConfirm()">Confirm Answer</button><p>No effect on your certificate.</p><button type="button" class="smart-skip" onclick="STEPUP_SMART.openUnit(\''+challenge.unit+'\')">Exit challenge</button></section>';
   }
   function challengeSelect(i){
     if(!challenge)return;
@@ -368,7 +368,8 @@
     if(opts&&!opts.parentElement.querySelector('.smart-confirm')){
       var choices=Array.prototype.slice.call(opts.querySelectorAll('button'));
       if(choices.length&&choices.every(function(b){return /STEPUP_(?:U1_REVIEW|U2_EXAM|U3_REVIEW|JOURNEY)\.answer\(|STEPUP_U3_REVIEW\.stepAnswer\(/.test(b.getAttribute('onclick')||'');})){
-        opts.insertAdjacentHTML('afterend','<button type="button" class="smart-confirm" disabled>Confirm Answer</button><small class="smart-choice-note">Select an option. You can change it before confirming.</small>');
+        var help=opts.parentElement.querySelector('[data-stepup-help]');
+        (help||opts).insertAdjacentHTML('afterend','<button type="button" class="smart-confirm" disabled>Confirm Answer</button><small class="smart-choice-note">Select an option. You can change it before confirming.</small>');
         var confirm=opts.parentElement.querySelector('.smart-confirm');
         confirm.addEventListener('click',function(){
           var idx=choices.findIndex(function(b){return b.classList.contains('smart-selected');});
@@ -376,7 +377,7 @@
           confirm.disabled=true;confirm.textContent='Saving…';
           selecting=true;try{choices[idx].click();}finally{selecting=false;}
         });
-        if(!opts.parentElement.querySelector('.u2-help-actions,.question-hint')){
+        if(!window.STEPUP_HINTS&&!opts.parentElement.querySelector('.u2-help-actions,.question-hint')){
           var unitId=(choices[0].getAttribute('onclick')||'').includes('U1_REVIEW')?'u1':(choices[0].getAttribute('onclick')||'').includes('U3_REVIEW')?'u3':null;
           var title=host.querySelector('.journey-question-card h2'),q=bank(unitId).find(function(x){return title&&x.prompt.trim()===title.textContent.trim();});
           if(q){

@@ -32,6 +32,8 @@ on:
       - 'tests/unit2-review-media.test.cjs'
       - 'tests/unit3-review-media.test.cjs'
       - 'unit3-review-all.js'
+      - 'stepup-bilingual-hints.js'
+      - 'tests/stepup-bilingual-hints.test.cjs'
       - 'app.js'
       - 'index.html'
       - 'tests/student-smart-review.test.cjs'
@@ -66,6 +68,7 @@ jobs:
           node --check unit6-reading-integration.js
           node --check unit3-review-all.js
           node --check app.js
+          node --check stepup-bilingual-hints.js
       - name: Full review recovery and historical certificate checks
         run: node --test tests/unit5-6-practice-save-recovery.test.cjs
       - name: Student flows and review regression tests
@@ -84,3 +87,6 @@ jobs:
 
       - name: Integrated Unit 5 and 6 revision practice
         run: node --test tests/unit5-6-integrated-revision.test.cjs
+
+      - name: Bilingual learning hints
+        run: node --test tests/stepup-bilingual-hints.test.cjs

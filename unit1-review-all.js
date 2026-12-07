@@ -364,6 +364,7 @@
         <div class="journey-question-meta"><span>${seenBefore?'Practice':'Required Review'}</span><b>${session.pos+1}/${session.queue.length}</b></div>
         <h2 dir="ltr">${esc(q.prompt)}</h2>
         <div class="journey-options">${choices.map((x,i) => `<button ${saving?'disabled':''} onclick="STEPUP_U1_REVIEW.answer(${i})"><span>${String.fromCharCode(65+i)}</span><b dir="ltr">${esc(x)}</b></button>`).join('')}</div>
+        ${window.STEPUP_HINTS?.render({...q,choices,section:session.sectionKey})||''}
         <small class="u1-review-source">${esc(q.source_ref || '')}</small>
       </section>`;
   }
