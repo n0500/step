@@ -389,8 +389,12 @@
   function speakListening(){
     const audio=document.querySelector('.u3-original-conversation audio');
     if(!audio){setListeningStatus('Original audio player not available. Please reopen Listening.');return;}
-    audio.play().then(()=>setListeningStatus('Playing original conversation.'))
-      .catch(()=>setListeningStatus('Tap the audio player to start or replay the recording.'));
+    const token=++listeningAudioToken;
+    const current=()=>token===listeningAudioToken&&audio===document.querySelector('.u3-original-conversation audio');
+    try{
+      Promise.resolve(audio.play()).then(()=>{if(current())setListeningStatus('Playing original conversation.');})
+        .catch(()=>{if(current())setListeningStatus('Tap the audio player to start or replay the recording.');});
+    }catch(_){if(current())setListeningStatus('Tap the audio player to start or replay the recording.');}
   }
   function setListeningStatus(message){
     const element=document.getElementById('u3ListeningStatus');
@@ -400,6 +404,7 @@
     listeningAudioToken++;
     try{document.querySelectorAll('.u3-original-conversation audio').forEach(a=>a.pause());}catch(_){}
     try{window.speechSynthesis?.cancel();}catch(_){}
+    setListeningStatus('Stopped. Replay whenever you are ready.');
   }
   function listeningHTML(){
     return `<section class="u3-listening-player u3-original-conversation" aria-label="Unit 3 original Conversation audio">
