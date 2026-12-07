@@ -248,12 +248,13 @@
 
   function contextHTML(sectionKey, q){
     const content = questionContext(sectionKey, q);
-    if (content.context) return `<section class="u1-review-context"><h3>${esc(content.contextTitle)}</h3><div class="journey-passage" dir="ltr">${content.context.split(/\n\s*\n/).map(p => `<p>${esc(p)}</p>`).join('')}</div></section>`;
-    if (content.audio) return `<section class="u1-review-context"><h3>Listening</h3><p>Listen before answering. You can replay the audio for every question.</p><div class="u1-audio-controls"><button type="button" class="journey-audio-btn" onclick="STEPUP_U1_REVIEW.playAudio()">▶ Play / replay audio</button><button type="button" class="journey-link-btn" onclick="STEPUP_U1_REVIEW.stopAudio()">Stop audio</button></div><p class="u1-audio-status" role="status" aria-live="polite"></p><details><summary>Show transcript for practice</summary><p dir="ltr">${esc(content.audio)}</p></details></section>`;
+    if (content.context) return `<section class="u1-review-context"><h3>${esc(content.contextTitle)}</h3>${content.contextTitle==='Conversation context'?'<p>Original textbook Conversation · CD1 Track 11</p><audio controls playsinline preload="metadata" style="width:100%" src="assets/audio/mega-goal-1/unit-01/conversation.mp3"></audio>':''}<div class="journey-passage" dir="ltr">${content.context.split(/\n\s*\n/).map(p => `<p>${esc(p)}</p>`).join('')}</div></section>`;
+    if (content.audio) return `<section class="u1-review-context"><h3>Listening · Practice audio</h3><p>Device voice reads the matching practice text. Listen before answering. You can replay the audio for every question.</p><div class="u1-audio-controls"><button type="button" class="journey-audio-btn" onclick="STEPUP_U1_REVIEW.playAudio()">▶ Play / replay audio</button><button type="button" class="journey-link-btn" onclick="STEPUP_U1_REVIEW.stopAudio()">Stop audio</button></div><p class="u1-audio-status" role="status" aria-live="polite"></p><details><summary>Show transcript for practice</summary><p dir="ltr">${esc(content.audio)}</p></details></section>`;
     return '';
   }
 
   function stopAudio(){
+    window.STEPUP_AUDIO?.clearSpeech();
     if (audio) { audio.onstart = audio.onend = audio.onerror = null; audio = null; }
     try { window.speechSynthesis?.cancel(); } catch (_) {}
   }
@@ -265,6 +266,8 @@
     stopAudio();
     const status = document.querySelector('.student-view .u1-audio-status');
     const say = message => { if (status?.isConnected) status.textContent = message; };
+    window.STEPUP_AUDIO?.stopAll();
+    window.STEPUP_AUDIO?.watchSpeech(status,stopAudio);
     if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return say('Audio is unavailable on this device. Try another browser or use the transcript for practice.');
     try {
       const speech = new window.SpeechSynthesisUtterance(script);

@@ -21,6 +21,7 @@ function fixture(){
   w.PROVE={setStudentTab(){w.document.querySelector('.student-view').innerHTML='';},async recordJourneyAttempt(record){summaries.push(record);return record;}};
   w.SpeechSynthesisUtterance=function(text){this.text=text;};
   w.speechSynthesis={cancel(){canceled++;},getVoices:()=>[{name:'English A',lang:'en-US'},{name:'English B',lang:'en-GB'}],speak(speech){spoken.push(speech);speech.onstart?.();}};
+  const played=[],paused=[];w.HTMLMediaElement.prototype.play=function(){played.push(this);return Promise.resolve();};w.HTMLMediaElement.prototype.pause=function(){paused.push(this);};
   w.HTMLElement.prototype.scrollIntoView=function(){};
   w.document.addEventListener('click',event=>{const button=event.target.closest('button[onclick]');if(button&&!button.disabled)w.eval(button.getAttribute('onclick'));});
   function load(file){
@@ -43,9 +44,9 @@ function fixture(){
     for(const expected of ['JobPool','Media Intern','Archaeological Interns','Environmental Engineering','paid internship for the summer','unpaid three-month internship','Food and accommodation'])assert.ok(text.includes(expected),'Missing reading context: '+expected);
     assert.notEqual(w.getComputedStyle(element).display,'none');
   }
-  function player(){assert.ok(w.document.querySelector('.u2-listening-player'),'The listening player must remain available');assert.ok(w.document.querySelector('[onclick="STEPUP_U2_EXAM.listen()"]'));}
+  function player(){assert.ok(w.document.querySelector('.u2-listening-player'),'The listening player must remain available');assert.ok(w.document.querySelector('[onclick="STEPUP_U2_EXAM.listen()"]'));const audio=w.document.querySelector('.u2-listening-player audio');assert.ok(audio?.controls);assert.match(audio.src,/unit-02\/conversation\.mp3$/);return audio;}
   hydrate([]);
-  return{dom,w,api,bank,errors,writes,summaries,spoken,hydrate,beginReading,answer,passage,player,load,get canceled(){return canceled;}};
+  return{dom,w,api,bank,errors,writes,summaries,spoken,played,paused,hydrate,beginReading,answer,passage,player,load,get canceled(){return canceled;}};
 }
 
 test('the student journey shows the complete reading with every Unit 2 question',async()=>{
@@ -79,10 +80,9 @@ test('listening plays and replays the complete dialogue with every question',asy
   const f=fixture();try{
     f.w.STEPUP_JOURNEY.go('u2','listening');const questions=f.bank.filter(q=>q.section==='listening');
     for(let i=0;i<questions.length;i++){
-      f.player();const before=f.spoken.length;f.w.document.querySelector('[onclick="STEPUP_U2_EXAM.listen()"]').click();
-      const speech=f.spoken.slice(before);assert.equal(speech.length,7);assert.match(speech[0].text,/job at the TV station/);assert.match(speech[6].text,/organized, reliable, hardworking/);
-      assert.ok(speech.every(s=>s.lang===s.voice.lang&&s.rate>0));assert.match(f.w.document.querySelector('#u2ListeningStatus').textContent,/Playing/);
-      f.api.listen();assert.equal(f.spoken.length,before+14);f.api.stopAudio();assert.match(f.w.document.querySelector('#u2ListeningStatus').textContent,/Stopped/);
+      const audio=f.player(),before=f.played.length;f.w.document.querySelector('[onclick="STEPUP_U2_EXAM.listen()"]').click();await Promise.resolve();
+      assert.equal(f.played[before],audio);assert.equal(f.spoken.length,0);assert.match(f.w.document.querySelector('#u2ListeningStatus').textContent,/Playing original/);
+      f.api.listen();assert.equal(f.played.length,before+2);f.api.stopAudio();assert.match(f.w.document.querySelector('#u2ListeningStatus').textContent,/Stopped/);
       await f.answer(questions[i].answer);if(i<questions.length-1)await f.api.next();
     }
     assert.equal(f.writes.length,4);assert.equal(f.errors.length,0);
@@ -90,13 +90,13 @@ test('listening plays and replays the complete dialogue with every question',asy
 });
 
 test('direct listening entry uses the same question player as the student journey',()=>{
-  const f=fixture();try{f.w.STEPUP_JOURNEY.startListening('u2');f.player();f.api.listen();assert.equal(f.spoken.length,7);}finally{f.dom.window.close();}
+  const f=fixture();try{f.w.STEPUP_JOURNEY.startListening('u2');const audio=f.player();f.api.listen();assert.equal(f.played.at(-1),audio);assert.equal(f.spoken.length,0);}finally{f.dom.window.close();}
 });
 
 test('listening feedback still allows replay to check the evidence',async()=>{
   const f=fixture();try{
     f.api.start('listening');const q=f.bank.find(q=>q.section==='listening');await f.answer((q.answer+1)%4);
-    f.player();f.api.listen();assert.equal(f.spoken.length,7);assert.match(f.w.document.querySelector('.journey-feedback h2').textContent,/Not quite/);
+    const audio=f.player();f.api.listen();assert.equal(f.played.at(-1),audio);assert.equal(f.spoken.length,0);assert.match(f.w.document.querySelector('.journey-feedback h2').textContent,/Not quite/);
   }finally{f.dom.window.close();}
 });
 
@@ -116,11 +116,11 @@ test('the decorated journey preserves the reading and listening media and histor
   }finally{f.dom.window.close();}
 });
 
-test('the Unit 2 conversation uses consistent ordinary voices rather than the first device effects',()=>{
+test('the Unit 2 explicit backup uses consistent ordinary voices rather than the first device effects',()=>{
   const f=fixture();try{
     const alex={name:'Alex',lang:'en-US'},daniel={name:'Daniel',lang:'en-GB'};
     f.w.speechSynthesis.getVoices=()=>[{name:'Albert',lang:'en-US'},{name:'Bad News',lang:'en-US'},alex,daniel];
-    f.api.start('listening');f.api.listen();
+    f.api.start('listening');f.api.listenSynthetic();
     assert.equal(f.spoken.length,7);
     for(let i=0;i<7;i++){
       const expected=i%2===0?daniel:alex;
@@ -148,27 +148,29 @@ test('a conversation with only one ordinary speaker does not select an effect fo
   const f=fixture();try{
     const ordinary={name:'Samantha',lang:'en-US'};
     f.w.speechSynthesis.getVoices=()=>[{name:'Bad News',lang:'en-US'},ordinary];
-    f.api.start('listening');f.api.listen();assert.equal(f.spoken.length,7);
+    f.api.start('listening');f.api.listenSynthetic();assert.equal(f.spoken.length,7);
     assert.ok(f.spoken.every(s=>s.voice===ordinary));
   }finally{f.dom.window.close();}
 });
 
 test('stale conversation callbacks cannot overwrite Stop or a newer replay',()=>{
   const f=fixture();try{
-    f.api.start('listening');f.api.listen();
+    f.api.start('listening');f.api.listenSynthetic();
     const ended=f.spoken.at(-1).onend,failed=f.spoken[0].onerror;
     f.api.stopAudio();ended();failed();assert.match(f.w.document.querySelector('#u2ListeningStatus').textContent,/Stopped/);
-    f.api.listen();ended();failed();assert.match(f.w.document.querySelector('#u2ListeningStatus').textContent,/Playing/);
+    f.api.listenSynthetic();ended();failed();assert.match(f.w.document.querySelector('#u2ListeningStatus').textContent,/Playing/);
     f.spoken.at(-1).onend();assert.match(f.w.document.querySelector('#u2ListeningStatus').textContent,/Finished/);
   }finally{f.dom.window.close();}
 });
 
 test('an error on the first conversation line stops the queue and offers replay',()=>{
   const f=fixture();try{
-    f.api.start('listening');f.api.listen();const before=f.canceled;
+    f.api.start('listening');f.api.listenSynthetic();const before=f.canceled;
     f.spoken[0].onerror();assert.ok(f.canceled>before);assert.match(f.w.document.querySelector('#u2ListeningStatus').textContent,/Audio stopped/);
-    f.api.listen();assert.match(f.w.document.querySelector('#u2ListeningStatus').textContent,/Playing/);
+    f.api.listenSynthetic();assert.match(f.w.document.querySelector('#u2ListeningStatus').textContent,/Playing/);
     f.w.speechSynthesis.speak=()=>{throw new Error('playback failed');};
-    f.api.listen();assert.match(f.w.document.querySelector('#u2ListeningStatus').textContent,/Audio stopped/);
+    f.api.listenSynthetic();assert.match(f.w.document.querySelector('#u2ListeningStatus').textContent,/Audio stopped/);
   }finally{f.dom.window.close();}
 });
+
+test('the Unit 2 original recording matches the selected textbook audio manifest',()=>{const crypto=require('node:crypto');const file=fs.readFileSync(path.join(root,'assets/audio/mega-goal-1/unit-02/conversation.mp3'));assert.equal(file.length,1714642);assert.equal(crypto.createHash('sha256').update(file).digest('hex'),'acd7187cd6c4acd279ca686fc6cef2a3dcf8de26b51dd875db50343cd1cc942f');});

@@ -366,12 +366,14 @@
       <div class="u2-listening-player-copy">
         <span>🎧</span>
         <div>
-          <b>Listen to the conversation</b>
+          <b>Original textbook Conversation · CD1 Track 18</b>
           <small id="u2ListeningStatus">Play the audio, then answer the question. Replay anytime.</small>
         </div>
       </div>
+      <audio controls playsinline preload="metadata" aria-label="Original Unit 2 Conversation" style="width:100%;min-height:48px" src="assets/audio/mega-goal-1/unit-02/conversation.mp3"></audio>
       <div class="u2-listening-controls">
-        <button type="button" onclick="STEPUP_U2_EXAM.listen()">▶ Listen</button>
+        <button type="button" onclick="STEPUP_U2_EXAM.listen()">▶ Play recording</button>
+        <button type="button" onclick="STEPUP_U2_EXAM.listenSynthetic()">Device voice (backup)</button>
         <button type="button" onclick="STEPUP_U2_EXAM.stopAudio()">■ Stop</button>
       </div>
     </section>`;
@@ -384,6 +386,8 @@
 
   function stopListening(){
     listeningAudioToken++;
+    window.STEPUP_AUDIO?.clearSpeech();
+    try{document.querySelectorAll(".u2-listening-player audio").forEach(a=>a.pause());}catch(_){}
     listeningUtterances.forEach(u=>{u.onstart=u.onend=u.onerror=null;});
     listeningUtterances=[];
     try{
@@ -393,12 +397,22 @@
   }
 
   function playListening(){
+    stopReadingAudio();stopListening();
+    const a=document.querySelector(".u2-listening-player audio");
+    if(!a){setListeningStatus("Recording unavailable. Reopen Listening or use the backup.");return;}
+    const token=listeningAudioToken;
+    const current=()=>token===listeningAudioToken&&a.isConnected;
+    try{Promise.resolve(a.play()).then(()=>{if(current())setListeningStatus("Playing original recording.");}).catch(()=>{if(current())setListeningStatus("Recording could not play. Retry or use the backup.");});}catch(_){if(current())setListeningStatus("Recording could not play. Retry or use the backup.");}
+  }
+  function playListeningSynthetic(){
     if(!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance==="undefined"){
       setListeningStatus("Audio playback is not supported on this device.");
       return;
     }
     stopReadingAudio();
     stopListening();
+    window.STEPUP_AUDIO?.stopAll();
+    window.STEPUP_AUDIO?.watchSpeech(document.querySelector(".u2-listening-player"),stopListening);
     const token=listeningAudioToken;
     const voices=window.STEPUP_SPEECH?.pickEnglish(2)||[];
     const voiceA=voices[0]||null;
@@ -567,6 +581,8 @@
     stopListening();
     stopReadingAudio();
     if(!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance==="undefined")return;
+    window.STEPUP_AUDIO?.stopAll();
+    window.STEPUP_AUDIO?.watchSpeech(document.querySelector(".u2-reading-passage,.journey-passage"),stopReadingAudio);
     const token=readingAudioToken;
     const u=new SpeechSynthesisUtterance(readingPassageText());
     u.lang="en-US";
@@ -2159,7 +2175,7 @@
     next,
     retrySummary:finishSection,
     help:toggleHelp,
-    listen:playListening,
+    listen:playListening, listenSynthetic:playListeningSynthetic,
     stopAudio:stopListening,
     getCertificateRequirements:()=>requiredKeys.flatMap(key=>sections[key].questions.map(q=>({
       section:key, questionId:q.id, trainingId:sections[key].trainingId
