@@ -9,7 +9,7 @@ test('Unit 5 is released to existing classes while newer teacher closures remain
   const block=app.slice(app.indexOf('const UNIT_ACCESS_RELEASE'),app.indexOf('async function sha256'));
   assert.ok(block.includes('function releasedOpenUnitIds'));
   const access=Function(block+';return {UNIT_ACCESS_RELEASE,releasedOpenUnitIds};')();
-  assert.equal(access.UNIT_ACCESS_RELEASE,5);
+  assert.equal(access.UNIT_ACCESS_RELEASE,6);
   assert.ok(access.releasedOpenUnitIds({openUnits:['u1','u3','u4'],unitAccessRelease:3}).includes('u5'));
   assert.ok(access.releasedOpenUnitIds({openUnits:['u1'],unitAccessRelease:0}).includes('u3'));
   assert.ok(access.releasedOpenUnitIds({openUnits:['u1'],unitAccessRelease:0}).includes('u5'));
@@ -44,4 +44,18 @@ test('Unit 5 primary flow is continuous; preview and deployment include complete
   assert.ok(index.indexOf('unit5-vocabulary.js')<index.indexOf('journey-focus.js'));
   assert.ok(preview.includes('unit5-vocabulary.js'));
   assert.ok(source('unit5-6-content.js').includes('s.questions.length!==28'));
+});
+
+test('Unit 6 release is scoped to the three assigned classes and later teacher closures remain authoritative',()=>{
+  const app=source('app.js');
+  const block=app.slice(app.indexOf('const UNIT_ACCESS_RELEASE'),app.indexOf('async function sha256'));
+  const access=Function(block+';return {UNIT_ACCESS_RELEASE,releasedOpenUnitIds};')();
+  for(const code of ['MG1-2DYU','MG1-KRCT','MG1-Z7PI']){
+    const record={code,openUnits:['u1','u3','u5'],unitAccessRelease:5};
+    assert.deepEqual(access.releasedOpenUnitIds(record),['u1','u3','u5','u6']);
+    assert.deepEqual(record.openUnits,['u1','u3','u5']);
+    assert.deepEqual(access.releasedOpenUnitIds({...record,unitAccessRelease:6}),['u1','u3','u5']);
+  }
+  assert.deepEqual(access.releasedOpenUnitIds({code:'MG1-QA',openUnits:['u1','u5'],unitAccessRelease:5}),['u1','u5']);
+  assert.deepEqual(access.releasedOpenUnitIds({code:'MG1-QA',openUnits:['u1','u6'],unitAccessRelease:6}),['u1','u6']);
 });
