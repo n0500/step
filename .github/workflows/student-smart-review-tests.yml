@@ -19,6 +19,8 @@ on:
       - 'teacher-certificates.js'
       - 'tests/practice-again-certificates.test.cjs'
       - 'unit5-6-practice-again.js'
+      - 'unit6-reading-integration.js'
+      - 'tests/unit6-reading-home-completion.test.cjs'
       - 'tests/unit5-6-practice-save-recovery.test.cjs'
       - 'tests/unit5-release-vocabulary-flow.test.cjs'
       - 'tests/unit5-completeness.test.cjs'
@@ -56,6 +58,7 @@ jobs:
           node --check stepup-mastery.js
           node --check teacher-certificates.js
           node --check unit5-6-practice-again.js
+          node --check unit6-reading-integration.js
           node --check unit3-review-all.js
           node --check app.js
       - name: Full review recovery and historical certificate checks
@@ -70,3 +73,6 @@ jobs:
 
       - name: Current Unit 5 curriculum and release checks
         run: node --test tests/unit5-release-vocabulary-flow.test.cjs tests/unit5-completeness.test.cjs tests/unit5-teacher-preview.test.cjs tests/unit3-access-release.test.cjs
+
+      - name: Unit 6 mastered reading placement
+        run: node --test tests/unit6-reading-home-completion.test.cjs
