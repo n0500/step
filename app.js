@@ -704,7 +704,7 @@
         </div>
       </div>`).join("");
     return `<section class="teacher-pins" dir="ltr">
-      <div class="teacher-section-head"><div><div class="eyebrow">Access and Recovery</div><h1>Student Access</h1><p class="muted">View student PINs and reset access. Saved PINs: ${known} of ${students.length}</p></div><button type="button" class="btn btn-secondary" onclick="PROVE.refreshTeacher()">Refresh Data</button></div>
+      <div class="teacher-section-head"><div><div class="eyebrow">Access and Recovery</div><h1>Student Access</h1><p class="muted">Add students, view PINs and reset access. Saved PINs: ${known} of ${students.length}</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-primary" onclick="PROVE.addStudent()">+ Add Student</button><button type="button" class="btn btn-secondary" onclick="PROVE.refreshTeacher()">Refresh Data</button></div></div>
       <p class="muted teacher-pin-help">If a student forgets her PIN, share the saved PIN or set a new one. This applies to name-and-PIN accounts. Email-linked accounts recover their passwords by email.</p>
       ${classSelect(classes)}
       <label for="teacherPinSearch">Find a Student PIN</label>
@@ -712,6 +712,142 @@
       <div class="teacher-pin-list">${rows||'<div class="notice">There are no students in this class yet.</div>'}</div>
     </section>`;
   }
+
+  // Teacher-only provisioning. The secondary in-memory Auth instance keeps
+  // the primary teacher session intact. No existing Auth user is changed.
+  let addStudentBusy=false;
+  async function addStudent(){
+    if(state.profile?.role!=="teacher" || !state.fb?.auth.currentUser)
+      return alert("Sign in as a teacher using Firebase.");
+    if(document.getElementById("stepupAddStudentDialog"))return;
+    const teacher=state.fb.auth.currentUser;
+    const db=state.fb.db;
+    const teacherId=teacher.uid;
+    let classes;
+    try{
+      const result=await db.collection("classes").where("teacherId","==",teacherId).get({source:"server"});
+      classes=result.docs.map(d=>({...d.data(),id:d.id})).filter(c=>c.code && !c.archived);
+    }catch(e){return alert("Could not load your classes. Check your connection.");}
+    if(state.fb.auth.currentUser?.uid!==teacherId)return;
+    if(!classes.length)return alert("Create an active class first.");
+    const dialog=document.createElement("dialog");
+    dialog.id="stepupAddStudentDialog";
+    dialog.setAttribute("aria-labelledby","stepupAddStudentTitle");
+    dialog.style.cssText="width:min(92vw,480px);max-height:85vh;overflow:auto;border:1px solid #dbe4ea;border-radius:18px;padding:24px;color:inherit;background:white;box-shadow:0 20px 70px #10253644";
+    dialog.innerHTML='<form id="stepupAddStudentForm" dir="ltr" autocomplete="off"><h2 id="stepupAddStudentTitle" style="margin:0 0 8px">Add Student</h2><p class="muted">Create a name-and-PIN account in one of your classes. Public registration stays closed.</p><div class="field"><label for="stepupNewStudentName">Full name</label><input id="stepupNewStudentName" dir="auto" required minlength="2" maxlength="80" autocomplete="off"></div><div class="field"><label for="stepupNewStudentClass">Class</label><select id="stepupNewStudentClass" required></select></div><div class="field"><label for="stepupNewStudentPin">4-digit PIN</label><input id="stepupNewStudentPin" dir="ltr" inputmode="numeric" type="text" required maxlength="4" autocomplete="off"><p class="muted" style="font-size:12px;margin:4px 0">Choose a unique, hard-to-guess PIN.</p></div><p id="stepupAddStudentStatus" role="status" aria-live="polite" style="white-space:pre-line"></p><div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="btn btn-secondary" id="stepupAddStudentCancel">Cancel</button><button type="submit" class="btn btn-primary" id="stepupAddStudentSubmit">Create Account</button></div></form>';
+    document.body.appendChild(dialog);
+    const form=dialog.querySelector("form"), nameInput=dialog.querySelector("#stepupNewStudentName");
+    const pinInput=dialog.querySelector("#stepupNewStudentPin"), classInput=dialog.querySelector("select");
+    const status=dialog.querySelector("#stepupAddStudentStatus"), submit=dialog.querySelector("#stepupAddStudentSubmit"), cancel=dialog.querySelector("#stepupAddStudentCancel");
+    for(const c of classes){
+      const opt=document.createElement("option");
+      opt.value=c.id; opt.textContent=(c.name||"Class")+" ("+c.code+")";
+      opt.selected=c.id===state.selectedClassId; classInput.appendChild(opt);
+    }
+    const say=(message,error=false)=>{status.textContent=message;status.style.color=error?"#a42828":"#245b44";};
+    const setBusy=busy=>{addStudentBusy=busy;submit.disabled=busy;cancel.disabled=busy;nameInput.disabled=busy;classInput.disabled=busy;pinInput.disabled=busy;};
+    cancel.addEventListener("click",()=>dialog.close());
+    dialog.addEventListener("cancel",e=>{if(addStudentBusy)e.preventDefault();});
+    dialog.addEventListener("close",()=>dialog.remove(),{once:true});
+    dialog.showModal();
+    nameInput.focus();
+    form.addEventListener("submit",async e=>{
+      e.preventDefault();
+      if(addStudentBusy)return;
+      const name=nameInput.value.trim().replace(/\s+/g," ");
+      const pin=pinInput.value.trim().replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776));
+      const classId=classInput.value;
+      if(name.length<2||name.length>80||!/^[0-9]{4}$/.test(pin)||!classes.some(c=>c.id===classId))
+        return say("Enter a valid name, class and four-digit PIN.",true);
+      if(state.fb.auth.currentUser?.uid!==teacherId)return say("Teacher session changed. Sign in again.",true);
+      setBusy(true);
+      let secondary=null,created=null,profileSaved=false,attemptedWrite=false,uncertain=false,stage="rules";
+      try{
+        // The read is allowed only by the new deployed rules. If it fails,
+        // no Firebase Authentication account has been created.
+        say("Checking teacher permissions…");
+        await db.collection("teacherProvisioning").doc(teacherId).get({source:"server"});
+        stage="class";
+        const clsSnap=await db.collection("classes").doc(classId).get({source:"server"});
+        const cls=clsSnap.data();
+        if(!clsSnap.exists||cls.teacherId!==teacherId||cls.archived||!cls.code)throw Error("class-unavailable");
+        const classCode=String(cls.code).trim().toUpperCase();
+        const join=await db.collection("joinCodes").doc(classCode).get({source:"server"});
+        if(!join.exists||join.data().teacherId!==teacherId||join.data().classId!==classId)throw Error("class-unavailable");
+        const existing=await db.collection("users").where("teacherId","==",teacherId).get({source:"server"});
+        if(existing.docs.some(d=>{
+          const u=d.data();
+          return u.role==="student"&&u.classId===classId&&String(u.displayName||"").trim().replace(/\s+/g," ").toLowerCase()===name.toLowerCase();
+        }))throw Error("duplicate");
+        const credentials=await studentCreds(name,classCode,pin);
+        const aliasId="a_"+credentials.email.slice(2,26);
+        const alias=await db.collection("loginAliases").doc(aliasId).get({source:"server"});
+        if(alias.exists)throw Error("duplicate");
+        if(state.fb.auth.currentUser?.uid!==teacherId)throw Error("session-changed");
+        stage="auth";
+        say("Creating student account…");
+        secondary=firebase.initializeApp(firebase.app().options,"stepup-provision-"+Date.now()+"-"+Math.random().toString(36).slice(2,8));
+        const auth=secondary.auth();
+        await auth.setPersistence(firebase.auth.Auth.Persistence.NONE);
+        const result=await auth.createUserWithEmailAndPassword(credentials.email,credentials.password);
+        created=result.user;
+        if(state.fb.auth.currentUser?.uid!==teacherId)throw Error("session-changed");
+        stage="profile";
+        const profile={role:"student",displayName:name,classId,classCode,teacherId,school:cls.school||"",pin,createdAt:nowISO()};
+        attemptedWrite=true;
+        await db.collection("users").doc(created.uid).set(profile);
+        profileSaved=true;
+      }catch(err){
+        // Only delete an Auth user created in this invocation, and only if
+        // we know no profile was written. Ambiguous network outcomes are not retried.
+        if(created&&!profileSaved){
+          try{
+            if(attemptedWrite){
+              const own=await secondary.firestore().collection("users").doc(created.uid).get({source:"server"});
+              if(own.exists){
+                const p=own.data();
+                if(p.role==="student"&&p.teacherId===teacherId&&p.classId===classId&&p.displayName===name)profileSaved=true;
+                else uncertain=true;
+              }else await created.delete();
+            }else await created.delete();
+          }catch(_){uncertain=true;}
+        }
+        if(!profileSaved){
+          if(uncertain){
+            say("Account creation could not be confirmed. Do not retry yet; check Firebase Authentication and the student profile with the administrator.",true);
+          }else if(stage==="rules"){
+            say("Student provisioning is not enabled in Firebase yet, or your connection/permissions are unavailable. Ask the administrator to publish the updated Firestore rules. No account was created.",true);
+          }else if(err.message==="duplicate"||err.code==="auth/email-already-in-use"){
+            say("This name or login already exists in the selected class. No existing account was changed.",true);
+          }else if(err.message==="class-unavailable"||err.message==="session-changed"){
+            say("The selected class or teacher session is no longer available. Refresh and try again.",true);
+          }else if(err.code==="auth/operation-not-allowed"||err.code==="auth/admin-restricted-operation"){
+            say("Firebase Authentication does not allow account creation. Contact the administrator.",true);
+          }else{
+            say("Could not create the account. Check Firebase permissions and your internet connection ("+String(err.code||"error").replace(/[^a-zA-Z0-9/_-]/g,"").slice(0,60)+").",true);
+          }
+        }
+      }finally{
+        if(secondary){
+          try{await secondary.auth().signOut();}catch(_){}
+          try{await secondary.delete();}catch(_){}
+        }
+        setBusy(false);
+      }
+      if(profileSaved){
+        say("Account created successfully. The student can sign in using her class link, name and PIN.");
+        nameInput.value="";pinInput.value="";
+        clearTeacherCache();
+        if(state.profile?.role==="teacher"&&state.fb.auth.currentUser?.uid===teacherId){
+          state.selectedClassId=classId;
+          try{await renderTeacher();}catch(_){say("Account created. Refresh the student list to see it.");}
+        }
+      }else if(uncertain){
+        submit.disabled=true;
+      }
+    });
+  }
+
   function bindPinSearch(){
     const input=document.getElementById("teacherPinSearch");
     if(!input)return;
@@ -2483,7 +2619,7 @@ Do not start a new lesson unless I ask.`;
 
   window.PROVE = {
     pickRole,studentContinue,studentRegister,studentLogin,teacherRegister,emailLogin,logout,goMainLogin,
-    renderOwner,renderTeacher,renderStudent,refreshStudentProfile,createClass,selectClass,toggleUnit,previewUnit4,previewUnit5,openStudent,deleteStudent,setStudentTab,setTeacherTab,refreshTeacher,openStudentTool,editStudentName,startTraining,startRemedial,startMiniChallenge,reviewError,choose,goQ,toggleFlag,prevQ,nextQ,explainMyMistake,copyStudentLink,showClassQR,closeClassQR,
+    renderOwner,renderTeacher,renderStudent,refreshStudentProfile,createClass,selectClass,toggleUnit,previewUnit4,previewUnit5,openStudent,deleteStudent,addStudent,setStudentTab,setTeacherTab,refreshTeacher,openStudentTool,editStudentName,startTraining,startRemedial,startMiniChallenge,reviewError,choose,goQ,toggleFlag,prevQ,nextQ,explainMyMistake,copyStudentLink,showClassQR,closeClassQR,
     startClassMode,toggleClassPause,revealClassAnswer,classPrev,classNext,exitClassMode,readUnit4ClassPassage,stopUnit4ClassPassage,
     downloadStudentPDF,downloadStudentExcel,exportClassPDF,exportClassExcel,exportTeacherCSV,exportOwnerCSV,printPage,recordJourneyAttempt,retryUnsaved
   };
