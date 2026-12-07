@@ -35,7 +35,7 @@ function cardLocation(){
  const home=root.querySelector(".student-home-clean");if(home)return {target:home,unit:false};
  const title=window.STEPUP_JOURNEY?.data?.units?.find(u=>u.id==="u6")?.title;
  const shell=root.querySelector(".journey-focus-shell"),hero=root.querySelector(".journey-unit-hero");
- if(shell&&(shell.dataset.unit==="u6"||title&&shell.querySelector(".journey-focus-head h1")?.textContent.trim()===title))return {target:shell,unit:true,header:shell.querySelector(".journey-focus-head")};
+ if(shell&&(shell.dataset.unit==="u6"||title&&shell.querySelector(".journey-focus-head h1")?.textContent.trim()===title))return {target:shell,unit:true,header:shell.querySelector(".unit-simple-actions")||shell.querySelector(".journey-focus-head")};
  if(hero&&title&&hero.querySelector("h1")?.textContent.trim()===title)return {target:root,unit:true,header:hero};
  return null;
 }
@@ -48,7 +48,7 @@ function renderCard(){
  const label=earned?"Completed · Certificate earned":v.certificateEarned?"Completed · Sync your result":v.completed?"Completed · Improve your score":s.stage>=0?"Continue from your last saved stage":"Your assigned reading lesson is ready.";
  const button=earned?"View learning report & certificate":v.certificateEarned?"View report / Retry sync":v.completed?"Improve My Score":s.stage>=0?"Continue Reading Lesson":"Start Reading Lesson";
  const signature=[student.uid,student.classId,place.unit,label,button].join("|");
- if(existing&&existing.parentNode===place.target&&existing.dataset.signature===signature)return;
+ if(existing&&existing.parentNode===place.target&&existing.dataset.signature===signature){if(place.header&&place.header.nextElementSibling!==existing)place.header.insertAdjacentElement("afterend",existing);return;}
  existing?.remove();const card=document.createElement("section");card.className="card";card.id="u6-reading-student-card";card.dataset.signature=signature;card.style.cssText="border:2px solid #b9ded7;background:#f2faf8;margin-bottom:16px";
  card.innerHTML='<div style="font-size:12px;font-weight:800;color:#137c73">UNIT 6 · SELF-PACED READING</div><h2>Breaking the Habit – Getting Healthy</h2><p class="muted">'+label+'</p><button type="button" class="btn btn-primary">'+button+'</button>';
  card.querySelector("button").onclick=()=>openLesson();
