@@ -59,10 +59,46 @@ service cloud.firestore {
       allow delete: if isOwner();
     }
 
+    // Read-only capability probe. No document needs to exist. This lets the
+    // teacher UI detect deployed rules before creating any Auth account.
+    match /teacherProvisioning/{teacherId} {
+      allow get: if isTeacher() && request.auth.uid == teacherId;
+      allow list, create, update, delete: if false;
+    }
+
+    function validTeacherStudentClass(d) {
+      let cls = get(/databases/$(database)/documents/classes/$(d.classId)).data;
+      let join = get(/databases/$(database)/documents/joinCodes/$(d.classCode)).data;
+      return cls.teacherId == request.auth.uid
+        && cls.code == d.classCode
+        && cls.get("archived", false) == false
+        && join.teacherId == request.auth.uid
+        && join.classId == d.classId
+        && d.school == cls.get("school", "");
+    }
+
+    function teacherCreatesStudent(uid) {
+      let d = request.resource.data;
+      return isTeacher()
+        && uid != request.auth.uid
+        && d.keys().hasOnly(["role", "displayName", "classId", "classCode", "teacherId", "school", "pin", "createdAt"])
+        && d.keys().hasAll(["role", "displayName", "classId", "classCode", "teacherId", "school", "pin", "createdAt"])
+        && d.role == "student"
+        && d.teacherId == request.auth.uid
+        && d.displayName is string && d.displayName.size() >= 2 && d.displayName.size() <= 80
+        && d.classId is string && d.classId.size() > 0 && d.classId.size() <= 128
+        && d.classCode is string && d.classCode.size() > 0 && d.classCode.size() <= 32
+        && d.school is string
+        && d.pin is string && d.pin.matches("^[0-9]{4}$")
+        && d.createdAt is string && d.createdAt.size() == 24
+        && validTeacherStudentClass(d);
+    }
+
     match /users/{uid} {
-      // Registration is closed: only the owner can provision administrative profiles.
-      // Existing student documents remain readable/updatable under their original rules.
-      allow create: if isOwner() && request.resource.data.role in ["owner", "teacher"];
+      // Self-registration stays closed. Active teachers may provision a
+      // student profile only in a class they own; existing profiles are unchanged.
+      allow create: if (isOwner() && request.resource.data.role in ["owner", "teacher"])
+        || teacherCreatesStudent(uid);
       allow read: if signedIn() && (
         request.auth.uid == uid ||
         isOwner() ||
