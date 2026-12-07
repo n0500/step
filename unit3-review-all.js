@@ -390,7 +390,7 @@
     const audio=document.querySelector('.u3-original-conversation audio');
     if(!audio){setListeningStatus('Original audio player not available. Please reopen Listening.');return;}
     const token=++listeningAudioToken;
-    const current=()=>token===listeningAudioToken&&audio===document.querySelector('.u3-original-conversation audio');
+    const current=()=>token===listeningAudioToken&&audio.isConnected&&audio===window.document?.querySelector('.u3-original-conversation audio');
     try{
       Promise.resolve(audio.play()).then(()=>{if(current())setListeningStatus('Playing original conversation.');})
         .catch(()=>{if(current())setListeningStatus('Tap the audio player to start or replay the recording.');});
