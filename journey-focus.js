@@ -227,17 +227,17 @@
       controls.className='journey-focus-task u5-simple-actions';
       controls.style.cssText='display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:16px;margin-top:12px';
       const start=document.createElement('button');start.type='button';start.className='journey-focus-start';
-      start.style.cssText='flex:1 1 190px;min-height:48px';start.textContent='Start Learning';
+      start.style.cssText='flex:1 1 190px;min-height:48px';start.textContent=window.STEPUP_U56_PRACTICE?.completeUnsaved('u5')?'Retry Saving':window.STEPUP_U56_PRACTICE?.pending('u5')?'Resume Review':'Start Learning';
       start.addEventListener('click',()=>window.STEPUP_U56_PRACTICE?.begin('u5'));
       const again=document.createElement('button');again.type='button';again.className='journey-link-btn';
-      again.style.cssText='flex:1 1 190px;min-height:48px';again.textContent='Practice Again';
+      again.style.cssText='flex:1 1 190px;min-height:48px';again.textContent=window.STEPUP_U56_PRACTICE?.completeUnsaved('u5')?'Retry Saving':'Practice Again';
       again.addEventListener('click',()=>window.STEPUP_U56_PRACTICE?.begin('u5'));
       controls.append(start,again);
       if(earned){const certificate=document.createElement('button');certificate.type='button';certificate.className='journey-link-btn';certificate.textContent='View Certificate';certificate.addEventListener('click',()=>M.viewCertificate(uid));controls.append(certificate);}
       shell.append(controls);
     }else{
       const pending=window.STEPUP_U56_PRACTICE?.pending(uid);
-      const card=taskCard({title:d.incorrect?'Review your mistakes':d.remaining?'Continue learning':'All answers correct',meta:'Unit Review · '+d.total+' questions',detail:d.incorrect?d.incorrect+' answers to review. Your saved correct answers still count.':d.remaining?d.remaining+' questions left. Tap any skill above to continue.':'Revisit any skill or practise the whole unit.',action:"STEPUP_U56_PRACTICE.begin('"+uid+"')",button:pending?'Resume Review':'Practice Again'});
+      const card=taskCard({title:d.incorrect?'Review your mistakes':d.remaining?'Continue learning':'All answers correct',meta:'Unit Review · '+d.total+' questions',detail:d.incorrect?d.incorrect+' answers to review. Your saved correct answers still count.':d.remaining?d.remaining+' questions left. Tap any skill above to continue.':'Revisit any skill or practise the whole unit.',action:"STEPUP_U56_PRACTICE.begin('"+uid+"')",button:window.STEPUP_U56_PRACTICE?.completeUnsaved(uid)?'Retry Saving':pending?'Resume Review':'Practice Again'});
       const actions=document.createElement('div');actions.className='u4-lesson-choices';
       if(d.incorrect||d.remaining){const b=document.createElement('button');b.type='button';b.className='journey-link-btn';b.textContent=d.remaining?'Continue Learning':'Review Mistakes';b.dataset.u4Action='review';b.addEventListener('click',()=>M.reviewUnit(uid));actions.append(b);}
       if(earned){const b=document.createElement('button');b.type='button';b.className='journey-link-btn';b.textContent='View Certificate';b.dataset.u4Action='certificate';b.addEventListener('click',()=>M.viewCertificate(uid));actions.append(b);}
@@ -333,7 +333,7 @@
       // Make the existing full review available even before earning a certificate.
       const entry=document.createElement('section');entry.className='journey-focus-task';
       const button=document.createElement('button');button.type='button';button.className='journey-focus-start';
-      button.textContent=window.STEPUP_U56_PRACTICE?.pending('u6')?'Resume Review':'Practice Again · Unit 6';
+      button.textContent=window.STEPUP_U56_PRACTICE?.completeUnsaved('u6')?'Retry Saving':window.STEPUP_U56_PRACTICE?.pending('u6')?'Resume Review':'Practice Again · Unit 6';
       button.addEventListener('click',()=>window.STEPUP_U56_PRACTICE?.begin('u6'));
       entry.append(button);shell.append(entry,teacherRevisionSupplement('u6'));
       host.querySelectorAll('.u56-full-entry').forEach(el=>el.remove());

@@ -130,12 +130,15 @@ test('the Unit 2 conversation uses consistent ordinary voices rather than the fi
   }finally{f.dom.window.close();}
 });
 
-test('the same device voice filter protects Unit 1, Unit 3, and the Unit 2 reading',()=>{
+test('the device voice filter protects Unit 1 and Unit 2 reading while Unit 3 uses original audio',()=>{
   const f=fixture();try{
     const ordinary={name:'Samantha',lang:'en-US'};
     f.w.speechSynthesis.getVoices=()=>[{name:'Albert',lang:'en-US'},{name:'Bad News',lang:'en-US'},ordinary];
     f.w.STEPUP_U1_REVIEW.start('listening');f.w.STEPUP_U1_REVIEW.playAudio();assert.equal(f.spoken.at(-1).voice,ordinary);
-    f.w.STEPUP_U3_REVIEW.start('listening');f.w.STEPUP_U3_REVIEW.listen();assert.equal(f.spoken.at(-1).voice,ordinary);
+    const spokenBefore=f.spoken.length;let played=false;
+    f.w.HTMLMediaElement.prototype.play=function(){played=true;return Promise.resolve();};
+    f.w.HTMLMediaElement.prototype.pause=function(){};
+    f.w.STEPUP_U3_REVIEW.start('listening');f.w.STEPUP_U3_REVIEW.listen();assert.ok(played);assert.equal(f.spoken.length,spokenBefore);
     f.api.start('reading');f.api.listenReading();assert.equal(f.spoken.at(-1).voice,ordinary);
     assert.match(f.spoken.at(-1).text,/JobPool/);
   }finally{f.dom.window.close();}

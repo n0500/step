@@ -18,6 +18,14 @@ on:
       - 'stepup-mastery.js'
       - 'teacher-certificates.js'
       - 'tests/practice-again-certificates.test.cjs'
+      - 'unit5-6-practice-again.js'
+      - 'tests/unit5-6-practice-save-recovery.test.cjs'
+      - 'tests/unit5-release-vocabulary-flow.test.cjs'
+      - 'tests/unit5-completeness.test.cjs'
+      - 'tests/unit5-teacher-preview.test.cjs'
+      - 'tests/unit3-access-release.test.cjs'
+      - 'tests/unit2-review-media.test.cjs'
+      - 'tests/unit3-review-media.test.cjs'
       - 'unit3-review-all.js'
       - 'app.js'
       - 'index.html'
@@ -47,8 +55,11 @@ jobs:
           node --check stepup-celebrate.js
           node --check stepup-mastery.js
           node --check teacher-certificates.js
+          node --check unit5-6-practice-again.js
           node --check unit3-review-all.js
           node --check app.js
+      - name: Full review recovery and historical certificate checks
+        run: node --test tests/unit5-6-practice-save-recovery.test.cjs
       - name: Student flows and review regression tests
         run: |
           node --test tests/student-smart-review.test.cjs
@@ -56,3 +67,6 @@ jobs:
           node --test tests/fix-my-mistakes.test.cjs
           node --test tests/unit1-review-flow.test.cjs tests/unit2-review-progress.test.cjs tests/unit2-review-media.test.cjs tests/unit3-review-media.test.cjs
           node --test tests/unit2-continuous-review.test.cjs
+
+      - name: Current Unit 5 curriculum and release checks
+        run: node --test tests/unit5-release-vocabulary-flow.test.cjs tests/unit5-completeness.test.cjs tests/unit5-teacher-preview.test.cjs tests/unit3-access-release.test.cjs
