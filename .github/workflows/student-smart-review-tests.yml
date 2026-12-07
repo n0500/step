@@ -19,6 +19,9 @@ on:
       - 'teacher-certificates.js'
       - 'tests/practice-again-certificates.test.cjs'
       - 'unit5-6-practice-again.js'
+      - 'unit5-6-revision.js'
+      - 'journey-engine.js'
+      - 'tests/unit5-6-integrated-revision.test.cjs'
       - 'unit6-reading-integration.js'
       - 'tests/unit6-reading-home-completion.test.cjs'
       - 'tests/unit5-6-practice-save-recovery.test.cjs'
@@ -58,6 +61,8 @@ jobs:
           node --check stepup-mastery.js
           node --check teacher-certificates.js
           node --check unit5-6-practice-again.js
+          node --check unit5-6-revision.js
+          node --check journey-engine.js
           node --check unit6-reading-integration.js
           node --check unit3-review-all.js
           node --check app.js
@@ -76,3 +81,6 @@ jobs:
 
       - name: Unit 6 mastered reading placement
         run: node --test tests/unit6-reading-home-completion.test.cjs
+
+      - name: Integrated Unit 5 and 6 revision practice
+        run: node --test tests/unit5-6-integrated-revision.test.cjs

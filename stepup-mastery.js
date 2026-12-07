@@ -13,12 +13,12 @@
   const unitData=id=>(window.STEPUP_JOURNEY?.data?.units||[]).find(u=>u.id===id);
   const api=id=>modules[id]?.()||null;
   const trainingId=id=>'journey-'+id+'-mastery-check';
-  function futureBank(id){
+  function futureBank(id,includePractice=false){
     const u=unitData(id),all=window.STEPUP_JOURNEY?.data?.questions||[];
     if(!u)return [];
     const missions=u.missions||[],result=[];
     for(const q of all){
-      if(q.unit_id!=='MG1_U'+u.number || q.review_status==='مستبعد')continue;
+      if(q.unit_id!=='MG1_U'+u.number || q.review_status==='مستبعد'||(q.integrated_practice&&!includePractice))continue;
       const i=missions.findIndex(m=>m.source===q.mission);
       if(i<0)continue;
       const mission=missions[i];
@@ -27,7 +27,7 @@
       const section=mission.type==='core'?'core-'+coreNumber:mission.type;
       const answer=['option_a_id','option_b_id','option_c_id','option_d_id'].findIndex(k=>q[k]===q.correct_option_id);
       result.push({section,sectionTitle:mission.title||section,id:q.question_id,prompt:q.prompt,
-        choices:[q.option_a_text,q.option_b_text,q.option_c_text,q.option_d_text],answer,
+        choices:q.integrated_practice?[q.option_a_text,q.option_b_text,q.option_c_text]:[q.option_a_text,q.option_b_text,q.option_c_text,q.option_d_text],answer,integratedPractice:q.integrated_practice===true,
         context:section==='reading'?String(u.reading||''):'',
         context_excerpt:q.context_excerpt||'',context_match:q.context_match||'',context_paragraph:q.context_paragraph||null,
         audio:section==='listening'?String(u.listening||''):''});
@@ -43,6 +43,15 @@
   };
   function bank(id){
     try{if(['u4','u5','u6'].includes(id))return futureBank(id);const b=api(id)?.getMasteryBank?.();return Array.isArray(b)?b:null;}catch(_){return null;}
+  }
+  function practiceBank(id){
+    const base=bank(id);if(!Array.isArray(base)||!['u5','u6'].includes(id))return base;
+    const result=base.slice();
+    for(const q of futureBank(id,true).filter(q=>q.integratedPractice)){
+      let index=result.length-1;while(index>=0&&result[index].section!==q.section)index--;
+      result.splice(index+1,0,q);
+    }
+    return result;
   }
   function validBank(id){
     const r=requirements(id),b=bank(id);
@@ -561,6 +570,6 @@
     else api(id)?.open?.();
   }
   css();
-  window.STEPUP_MASTERY={PASS,LEGACY_CUTOFF,status,legacyStatus,cumulativeStatus,progressDetails,bestCheck,fullReviewResult,bestFullReview,recordSaved,bank,requirements,validBank,
+  window.STEPUP_MASTERY={PASS,LEGACY_CUTOFF,status,legacyStatus,cumulativeStatus,progressDetails,bestCheck,fullReviewResult,bestFullReview,recordSaved,bank,practiceBank,requirements,validBank,
     studentStatus,start,choose,prev,next,finish,retrySubmit,exit,openUnit,continueUnit,reviewUnit,viewCertificate,listen,stopAudio,decorate,hydrate};
 })();

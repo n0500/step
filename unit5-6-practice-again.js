@@ -9,6 +9,7 @@
   var esc=function(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
   function uid(){try{return window.firebase.auth().currentUser?.uid||null;}catch(_){return null;}}
   function bank(unit){if(!allowed[unit])return [];var m=window.STEPUP_MASTERY;return m?.validBank(unit)?m.bank(unit):[];}
+  function practiceBank(unit){var m=window.STEPUP_MASTERY;return m?.validBank(unit)?(m.practiceBank?.(unit)||bank(unit)):[];}
   function key(unit){var id=uid();return id?prefix+id+'-'+unit:null;}
   function load(unit){try{var k=key(unit);return k?JSON.parse(localStorage.getItem(k)||'null'):null;}catch(_){return null;}}
   function store(unit,r){try{var k=key(unit);if(k)localStorage.setItem(k,JSON.stringify(r));return !!k;}catch(_){return false;}}
@@ -16,7 +17,8 @@
   function listKeys(b){return b.map(function(q){return q.section+'|'+q.id;});}
   function valid(r,b){return !!(r&&r.uid===uid()&&r.unit&&r.keys&&r.keys.length===b.length&&r.keys.every(function(x,i){return x===b[i].section+'|'+b[i].id;})&&r.answers&&typeof r.answers==='object');}
   function host(){return document.querySelector('.student-view');}
-  function currentRun(unit){var b=bank(unit),r=load(unit);return valid(r,b)?r:null;}
+  function currentRun(unit){var r=load(unit);return valid(r,practiceBank(unit))||valid(r,bank(unit))?r:null;}
+  function runBank(unit,r){return valid(r,practiceBank(unit))?practiceBank(unit):bank(unit);}
   function hasPending(unit){var r=currentRun(unit);return !!(r&&r.keys.some(function(k){return !r.answers[k];}));}
   function hasCompleteUnsaved(unit){var r=currentRun(unit);return !!(r&&position(r)===-1);}
   function banner(){
@@ -27,12 +29,12 @@
     var status=window.STEPUP_MASTERY?.studentStatus(u.id);
     if(!['u4','u5'].includes(u.id)&&!status?.earned&&!hasPending(u.id)&&!hasCompleteUnsaved(u.id))return;
     hero.setAttribute('data-u56-full-button','1');
-    var id=u.id,unsaved=hasCompleteUnsaved(id),desc=unsaved?'Your answers are complete on this device. Retry saving your result.':hasPending(id)?'Resume your saved full review.':'Optional extra practice: review all '+bank(id).length+' questions at your own pace.';
+    var id=u.id,unsaved=hasCompleteUnsaved(id),desc=unsaved?'Your answers are complete on this device. Retry saving your result.':hasPending(id)?'Resume your saved full review.':'Optional extra practice: review all '+practiceBank(id).length+' questions at your own pace.';
     hero.insertAdjacentHTML('afterend','<section class="u56-full-entry" style="margin:14px 0;padding:15px;border:1px solid #d0e1eb;border-radius:16px;background:#f5faff"><strong>Review &amp; Practice • Unit '+esc(u.number)+'</strong><p style="margin:8px 0">'+esc(desc)+'</p><button type="button" style="min-height:46px;padding:11px 17px;border:0;border-radius:12px;background:#245b8e;color:#fff;font-weight:800" onclick="STEPUP_U56_PRACTICE.begin(\''+id+'\')">'+(unsaved?'Retry Saving':hasPending(id)?'Resume Review':'Practice Again')+'</button></section>');
   }
   function begin(unit){
     if(!allowed[unit]||saving)return;
-    var b=bank(unit),id=uid(),h=host();
+    var b=practiceBank(unit),id=uid(),h=host();
     if(!h||!b.length||!id){if(h)h.innerHTML='<section class="journey-content-card">Sign in to review this unit.</section>';return;}
     var r=currentRun(unit);
     if(!r){
@@ -46,7 +48,7 @@
   function active(unit){var r=currentRun(unit);return !!(live&&r&&live.uid===uid()&&live.unit===unit&&live.runId===r.runId);}
   function position(r){return r.keys.findIndex(function(k){return !r.answers[k];});}
   function render(unit){
-    var h=host(),r=currentRun(unit),b=bank(unit);
+    var h=host(),r=currentRun(unit),b=runBank(unit,r);
     if(!h||!r||!active(unit))return;
     var i=position(r);
     if(i<0){finish(unit);return;}
@@ -78,7 +80,7 @@
   }
   function select(i){
     if(!live||saving)return;
-    var r=currentRun(live.unit),b=bank(live.unit),pos=r&&position(r);
+    var r=currentRun(live.unit),b=runBank(live.unit,r),pos=r&&position(r);
     if(!r||pos<0||!Number.isInteger(i)||i<0||i>=b[pos].choices.length)return;
     chosen=i;var h=host();
     if(!h)return;
@@ -90,7 +92,7 @@
   }
   function confirm(){
     if(!live||chosen===null||saving)return;
-    var unit=live.unit,r=currentRun(unit),b=bank(unit),i=r&&position(r);
+    var unit=live.unit,r=currentRun(unit),b=runBank(unit,r),i=r&&position(r);
     if(!r||i<0||!active(unit))return;
     var q=b[i],choice=chosen,k=r.keys[i];if(r.answers[k])return;
     var original=window.STEPUP_JOURNEY?.data?.questions?.find(function(x){return x.question_id===q.id;});
@@ -115,10 +117,11 @@
   function next(){if(!live||saving)return;render(live.unit);}
   async function finish(unit){
     if(saving||!active(unit))return;
-    var r=currentRun(unit),b=bank(unit),h=host();
+    var r=currentRun(unit),b=runBank(unit,r),h=host();
     if(!r||!h||position(r)!==-1)return;
-    var answers=b.map(function(q){return r.answers[q.section+'|'+q.id];});
-    var score=answers.filter(function(a){return a.correct;}).length,total=b.length;
+    var scoredBank=b.filter(function(q){return !q.integratedPractice;});
+    var answers=scoredBank.map(function(q){return r.answers[q.section+'|'+q.id];});
+    var score=answers.filter(function(a){return a.correct;}).length,total=scoredBank.length;
     var data={recordKind:'smart-full-review',trainingId:'smart-full-review-'+unit,
       trainingTitle:'Unit '+unit.slice(1)+' Complete Review',trainingType:'review',studyMethod:'full-original-bank',
       unitId:unit,unitNumber:Number(unit.slice(1)),score:score,total:total,percentage:Math.round(score*100/total),
@@ -133,7 +136,7 @@
       clear(unit);live=null;
       var eligible=window.STEPUP_MASTERY?.fullReviewResult(unit,result);
       var mastered=!!(eligible&&eligible.qualifies);
-      var pieces=[],groups=[...new Set(b.map(function(q){return q.section;}))];
+      var pieces=[],groups=[...new Set(scoredBank.map(function(q){return q.section;}))];
       groups.forEach(function(section){
         var a=answers.filter(function(x){return x.section===section;});
         var label=b.find(function(x){return x.section===section;})?.sectionTitle||section;
@@ -145,7 +148,7 @@
       }
       h.innerHTML='<section class="journey-content-card" style="max-width:800px;margin:auto">'+
         '<h2>Complete Review • Unit '+unit.slice(1)+'</h2><div class="journey-result-score">'+score+'/'+total+'</div>'+
-        '<p><strong>'+Math.round(score*100/total)+'%</strong> · Result saved successfully.</p>'+
+        '<p><strong>'+Math.round(score*100/total)+'%</strong> · Result saved successfully.</p>'+ (b.length!==total?'<p>Mastery score is based on '+total+' required questions.</p>':'')+
         (mastered?'<p>✓ This attempt meets the 80% mastery requirement.</p>':'<p>Less than 80% in this attempt. Review your mistakes and try again.</p>')+
         '<div style="margin:15px 0">'+pieces.join('')+'</div>'+
         '<button class="journey-main-btn" type="button" onclick="STEPUP_U56_PRACTICE.exit(\''+unit+'\')">Back to unit</button> '+
@@ -158,7 +161,7 @@
   function retry(unit){if(!allowed[unit]||saving)return;live={uid:uid(),unit:unit,runId:currentRun(unit)?.runId};finish(unit);}
   function exit(unit){live=null;chosen=null;if(allowed[unit])window.STEPUP_JOURNEY?.openUnit(unit);}
   window.STEPUP_U56_PRACTICE={begin:begin,render:render,select:select,confirm:confirm,next:next,finish:finish,retry:retry,exit:exit,
-    isActive:active,pending:hasPending,completeUnsaved:hasCompleteUnsaved,bank:bank};
+    isActive:active,pending:hasPending,completeUnsaved:hasCompleteUnsaved,bank:practiceBank};
   var oldOpen=window.STEPUP_JOURNEY?.openUnit;
   if(typeof oldOpen==='function'){
     window.STEPUP_JOURNEY.openUnit=function(){var res=oldOpen.apply(this,arguments);banner();return res;};
