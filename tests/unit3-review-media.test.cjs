@@ -12,7 +12,10 @@ function fixture(){
     url:'https://n0500.github.io/step/',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:vc
   });
   const w=dom.window,profile={id:'media-qa',uid:'media-qa',role:'student',displayName:'QA Student',classId:'qa',teacherId:'qa-teacher'};
-  const writes=[],summaries=[],spoken=[];let canceled=0;
+  const writes=[],summaries=[],spoken=[],played=[],paused=[];let canceled=0;
+  const playback={play:()=>Promise.resolve()};
+  w.HTMLMediaElement.prototype.play=function(){played.push(this);return playback.play();};
+  w.HTMLMediaElement.prototype.pause=function(){paused.push(this);};
   w.firebase={apps:[{}],auth:()=>({currentUser:{uid:profile.id},onAuthStateChanged(){return()=>{};}}),firestore:()=>({collection(name){return{
     doc(){return{async get(){assert.fail('The cached profile should avoid remote reads');}};},
     async add(record){assert.equal(name,'attempts');writes.push(JSON.parse(JSON.stringify(record)));return{id:'qa-'+writes.length};},
@@ -40,10 +43,10 @@ function fixture(){
     assert.match(element.textContent,/five gallons|Five gallons/);assert.match(element.textContent,/covered in rust/);assert.match(element.textContent,/Teddy and Gene were still alive/);
     assert.notEqual(w.getComputedStyle(element).display,'none');
   }
-  function player(){assert.ok(w.document.querySelector('.u3-listening-player'),'The listening player must remain available');assert.ok(w.document.querySelector('[onclick="STEPUP_U3_REVIEW.listen()"]'));}
+  function player(){assert.ok(w.document.querySelector('.u3-listening-player'),'The listening player must remain available');const audio=w.document.querySelector('.u3-original-conversation audio');assert.ok(audio?.controls);assert.match(audio.src,/unit-03\/conversation\.mp3$/);return audio;}
   function directReading(){w.STEPUP_JOURNEY.startReading('u3');w.document.querySelector('[onclick="STEPUP_JOURNEY.beginStandardQuiz()"]')?.click();}
   hydrate([]);
-  return{dom,w,api,bank,unit,errors,writes,summaries,spoken,hydrate,answer,passage,player,directReading,load,get canceled(){return canceled;}};
+  return{dom,w,api,bank,unit,errors,writes,summaries,spoken,played,paused,playback,hydrate,answer,passage,player,directReading,load,get canceled(){return canceled;}};
 }
 
 test('all seven Unit 3 reading questions retain every paragraph of the existing text',async()=>{
@@ -72,14 +75,13 @@ test('reading evidence remains available after both incorrect and correct answer
   }finally{f.dom.window.close();}
 });
 
-test('all four listening questions can play, replay, and stop the complete graduation script',async()=>{
+test('all four listening questions can play, replay, and stop the original Intelligent Home recording',async()=>{
   const f=fixture();try{
     f.w.STEPUP_JOURNEY.go('u3','listening');const questions=f.bank.filter(q=>q.section==='listening');assert.equal(questions.length,4);
     for(let i=0;i<questions.length;i++){
-      f.player();const before=f.spoken.length;f.w.document.querySelector('[onclick="STEPUP_U3_REVIEW.listen()"]').click();
-      assert.equal(f.spoken[before].text,f.unit.listening);assert.equal(f.spoken[before].lang,'en-US');
-      for(const name of ['Ibrahim Al-Onazy','Steven Walker','Saeed Al-Yami','Jim Miller','Riverside High'])assert.ok(f.spoken[before].text.includes(name));
-      f.api.listen();assert.equal(f.spoken.length,before+2);const canceled=f.canceled;f.api.stopAudio();assert.ok(f.canceled>canceled);
+      const audio=f.player(),before=f.played.length;f.api.listen();await Promise.resolve();
+      assert.equal(f.played[before],audio);assert.match(f.unit.listening,/intelligent home/i);
+      f.api.listen();assert.equal(f.played.length,before+2);const paused=f.paused.length;f.api.stopAudio();assert.ok(f.paused.length>paused);assert.equal(f.spoken.length,0);
       await f.answer(questions[i].answer);if(i<questions.length-1)await f.api.next();
     }
     assert.equal(f.writes.length,4);assert.equal(f.errors.length,0);
@@ -87,27 +89,29 @@ test('all four listening questions can play, replay, and stop the complete gradu
 });
 
 test('the direct listening entry provides replay alongside the first question',()=>{
-  const f=fixture();try{f.w.STEPUP_JOURNEY.startListening('u3');f.player();f.api.listen();assert.equal(f.spoken[0].text,f.unit.listening);}finally{f.dom.window.close();}
+  const f=fixture();try{f.w.STEPUP_JOURNEY.startListening('u3');const audio=f.player();f.api.listen();assert.equal(f.played[0],audio);}finally{f.dom.window.close();}
 });
 
 test('listening remains replayable after incorrect and correct answers',async()=>{
   const f=fixture();try{
     f.api.start('listening');const questions=f.bank.filter(q=>q.section==='listening');
     for(let i=0;i<2;i++){
-      await f.answer(i?questions[i].answer:(questions[i].answer+1)%4);f.player();f.api.listen();assert.equal(f.spoken[i].text,f.unit.listening);
+      await f.answer(i?questions[i].answer:(questions[i].answer+1)%4);const audio=f.player();f.api.listen();assert.equal(f.played[i],audio);
       assert.match(f.w.document.querySelector('.journey-feedback h2').textContent,i?/Correct!/:/Not quite/);
       if(i===0)await f.api.next();
     }
   }finally{f.dom.window.close();}
 });
 
-test('audio status reports playback failures and ignores stopped speech callbacks',()=>{
+test('audio status reports playback failures and ignores stopped playback callbacks',async()=>{
   const f=fixture();try{
-    f.api.start('listening');f.api.listen();const first=f.spoken[0];
-    assert.match(f.w.document.querySelector('#u3ListeningStatus')?.textContent||'',/Playing/);
-    f.api.stopAudio();first.onend?.();assert.match(f.w.document.querySelector('#u3ListeningStatus').textContent,/Stopped/);
-    f.api.listen();f.spoken[1].onerror?.();assert.match(f.w.document.querySelector('#u3ListeningStatus').textContent,/try again/i);
-    delete f.w.speechSynthesis;f.api.listen();assert.match(f.w.document.querySelector('#u3ListeningStatus').textContent,/not supported/);
+    f.api.start('listening');f.api.listen();await wait(0);
+    const status=()=>f.w.document.querySelector('#u3ListeningStatus').textContent;
+    assert.match(status(),/Playing/);
+    let resolve;f.playback.play=()=>new Promise(r=>resolve=r);
+    f.api.listen();f.api.stopAudio();resolve();await wait(0);assert.match(status(),/Stopped/);
+    f.playback.play=()=>Promise.reject(Error('blocked'));f.api.listen();await wait(0);assert.match(status(),/replay/i);
+    f.playback.play=()=>{throw Error('blocked');};f.api.listen();assert.match(status(),/replay/i);
   }finally{f.dom.window.close();}
 });
 
