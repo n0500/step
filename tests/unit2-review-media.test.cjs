@@ -172,3 +172,30 @@ test('an error on the first conversation line stops the queue and offers replay'
     f.api.listen();assert.match(f.w.document.querySelector('#u2ListeningStatus').textContent,/Audio stopped/);
   }finally{f.dom.window.close();}
 });
+
+test('published Unit 2 original audio uses the verified textbook track and does not synthesize speech',async()=>{
+  const f=fixture();try{
+    const crypto=require('node:crypto');
+    const file=fs.readFileSync(path.join(root,'assets/audio/mega-goal-1/unit-02/conversation.mp3'));
+    assert.equal(file.length,1714642);
+    assert.equal(crypto.createHash('sha256').update(file).digest('hex'),'acd7187cd6c4acd279ca686fc6cef2a3dcf8de26b51dd875db50343cd1cc942f');
+    let played=0,paused=0,loaded=0;
+    f.w.HTMLMediaElement.prototype.play=function(){played++;this.dispatchEvent(new f.w.Event('play'));return Promise.resolve();};
+    f.w.HTMLMediaElement.prototype.pause=function(){paused++;};
+    f.w.HTMLMediaElement.prototype.load=function(){loaded++;};
+    f.load('stepup-student-audio.js');
+    f.api.start('listening');await wait(20);
+    const audio=f.w.document.querySelector('.student-view .u2-listening-player audio');
+    assert.ok(audio);assert.equal(audio.getAttribute('src'),'assets/audio/mega-goal-1/unit-02/conversation.mp3');
+    const status=f.w.document.querySelector('.stepup-audio-status');
+    assert.ok(status);assert.equal(f.w.document.querySelectorAll('.stepup-audio-status').length,1);
+    f.api.listen();assert.equal(played,1);assert.equal(f.spoken.length,0);
+    audio.dispatchEvent(new f.w.Event('error'));
+    const retry=status.querySelector('button');assert.equal(retry.hidden,false);retry.click();await wait(10);
+    assert.equal(loaded,1);assert.equal(played,2);assert.equal(retry.hidden,true);
+    f.api.stopAudio();assert.ok(paused>0);
+    const before=paused;f.w.PROVE.setStudentTab('home');await wait(20);assert.ok(paused>before);
+    assert.equal(f.w.document.querySelector('.stepup-audio-status'),null);
+    assert.equal(f.writes.length,0);
+  }finally{f.dom.window.close();}
+});
