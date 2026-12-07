@@ -362,6 +362,7 @@
   ];
 
   function listeningPlayerHTML(){
+    if(window.STEPUP_AUDIO)return '<section class="u2-listening-player" aria-label="Unit 2 original Conversation"><div style="width:100%"><b>Original Conversation · Khaled &amp; Yousef</b><p>Listen to CD1 Track 18. Replay anytime.</p>'+window.STEPUP_AUDIO.originalPlayer(2)+'</div></section>';
     return `<section class="u2-listening-player" aria-label="Listening audio">
       <div class="u2-listening-player-copy">
         <span>🎧</span>
@@ -383,6 +384,7 @@
   }
 
   function stopListening(){
+    document.querySelectorAll(".student-view .u2-listening-player audio").forEach(a=>{try{a.pause()}catch(_){}});
     listeningAudioToken++;
     listeningUtterances.forEach(u=>{u.onstart=u.onend=u.onerror=null;});
     listeningUtterances=[];
@@ -393,6 +395,7 @@
   }
 
   function playListening(){
+    const original=document.querySelector(".student-view .u2-listening-player audio");if(original){try{Promise.resolve(original.play()).catch(()=>original.dispatchEvent(new Event("error")));}catch(_){original.dispatchEvent(new Event("error"));}return;}
     if(!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance==="undefined"){
       setListeningStatus("Audio playback is not supported on this device.");
       return;
