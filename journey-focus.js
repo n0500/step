@@ -141,18 +141,12 @@
         questions:[
           ['The drowsy driver ___.',['fell asleep at the wheel','her finger with a knife','from the toaster'],0,'Drowsy means sleepy. Fell asleep at the wheel means fell asleep while driving.'],
           ['He plays very ___.',['good','well','goodly'],1,'Well is the adverb of good. It describes how he plays.']
-        ],
-        heading:'The Morning Accident',
-        guide:'Describe when and where the accident happened, what happened next, and how people responded. Use the past simple, while + past continuous, and sequence words.',
-        model:'One morning, while I was driving to work, an accident happened at an intersection. Suddenly, a big truck crashed into a small car. The young driver in the small car did not move, so people called an ambulance. In a few minutes, the ambulance arrived and took him to the hospital. The traffic police asked the truck driver about the accident. He said that he had not seen the young driver.'
+        ]
       },
       u6:{
         questions:[
           ['How ___ books do you have?',['much','little','many'],2,'Use how many with plural countable nouns such as books.']
-        ],
-        heading:'A Letter of Advice',
-        guide:'Start with a greeting and show sympathy. Give practical advice using should, could, or had better. End with encouragement and a closing.',
-        model:'Dear Nasser,\n\nI am really sorry to hear about your problem. Please do not worry. It is common for students to find it difficult to make friends at a new school. You should try to make friends in other classes and join study groups. You could play football with other students or spend time with your family. Give yourself more time and be patient.\n\nI hope my advice helps you. Please write to me again if you need more help.\n\nBest wishes,\n(Your name)'
+        ]
       }
     };
     const data=sets[uid];if(!data)return null;
@@ -160,7 +154,7 @@
     panel.style.cssText='padding:16px;margin-top:12px;line-height:1.65;text-align:left';
     panel.dir='ltr';
     const add=(tag,txt,parent=panel)=>{const node=document.createElement(tag);node.textContent=txt;parent.appendChild(node);return node;};
-    const summary=add('summary','Exam revision · Extra questions & Writing');summary.style.cssText='cursor:pointer;font-weight:800';
+    const summary=add('summary','Exam revision · Extra questions');summary.style.cssText='cursor:pointer;font-weight:800';
     add('p','Optional practice from your teacher’s revision files. Your mastery score and certificate are unchanged.');
     const questions=add('div','');questions.setAttribute('aria-label','Extra revision questions');
     function render(){
@@ -180,9 +174,6 @@
     }
     render();
     const retry=add('button','Try again');retry.type='button';retry.className='journey-link-btn';retry.addEventListener('click',render);
-    add('h3','Writing • '+data.heading);add('p',data.guide);
-    const writing=add('details','');add('summary','Show model answer',writing);
-    const model=add('p',data.model,writing);model.style.whiteSpace='pre-wrap';
     return panel;
   }
 
