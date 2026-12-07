@@ -18,6 +18,10 @@ on:
       - 'stepup-mastery.js'
       - 'teacher-certificates.js'
       - 'tests/practice-again-certificates.test.cjs'
+      - 'unit5-6-practice-again.js'
+      - 'tests/unit5-6-practice-save-recovery.test.cjs'
+      - 'tests/unit2-review-media.test.cjs'
+      - 'tests/unit3-review-media.test.cjs'
       - 'unit3-review-all.js'
       - 'app.js'
       - 'index.html'
@@ -47,8 +51,11 @@ jobs:
           node --check stepup-celebrate.js
           node --check stepup-mastery.js
           node --check teacher-certificates.js
+          node --check unit5-6-practice-again.js
           node --check unit3-review-all.js
           node --check app.js
+      - name: Full review recovery and historical certificate checks
+        run: node --test tests/unit5-6-practice-save-recovery.test.cjs
       - name: Student flows and review regression tests
         run: |
           node --test tests/student-smart-review.test.cjs
