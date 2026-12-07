@@ -35,9 +35,9 @@ test('Unit 5 vocabulary contains only Real Talk and After Reading',()=>{
 test('Unit 5 primary flow is continuous; preview and deployment include complete vocabulary',()=>{
   const focus=source('journey-focus.js'),review=source('unit5-6-practice-again.js');
   const index=source('index.html'),preview=source('unit5-teacher-preview.html');
-  assert.ok(focus.includes('All Unit 5 Questions in One Flow'));
-  assert.ok(focus.includes('Start All Questions'));
-  assert.ok(focus.includes('STEPUP_U5_VOCAB?.attach(shell)'));
+  assert.ok(focus.includes('u5-simple-actions'));
+  assert.ok(focus.includes('Start Learning'));
+  assert.ok(focus.includes("STEPUP_U56_PRACTICE?.begin('u5')"));
   assert.ok(review.includes("unit==='u5'?'':(groupDone"));
   assert.ok(review.includes('Next Question'));
   assert.ok(index.indexOf('unit5-vocabulary.js')>index.indexOf('unit5-6-content.js'));
