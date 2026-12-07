@@ -39,3 +39,43 @@ for(const [id,total,extra] of [['u5',32,2],['u6',28,1]]){
   }finally{f.dom.window.close()}
  });
 }
+
+for(const [answered,score] of [[0,0],[13,10],[28,22],[28,23],[28,28]]){
+ test('Unit 6 uses the shared compact skill roadmap at '+answered+' answered / '+score+' correct',async()=>{
+  const f=fixture();try{
+   const {M,J,P,w}=f,bank=M.bank('u6'),profile={id:'qa',role:'student'};
+   const records=bank.slice(0,answered).map((q,i)=>({recordKind:'question',examUnit:'u6',examSection:q.section,questionId:q.id,studentId:'qa',correct:i<score,submittedAt:'2026-12-07T10:00:00Z'}));
+   const original=JSON.stringify(records);M.hydrate(records,profile);J.html(records,['u6'],profile);J.openUnit('u6');await wait(150);
+   const host=f.view(),shell=host.querySelector('.journey-focus-shell[data-unit="u6"]');
+   assert.ok(shell);assert.equal(host.querySelectorAll('.journey-focus-shell').length,1);
+   assert.equal(host.querySelector('.sum-card-slot,.u56-full-entry,.journey-master-card,.teacher-revision-supplement'),null);
+   const head=shell.querySelector('.journey-focus-head');
+   assert.equal(head.dataset.ringPct,String(Math.round(score/28*100)));
+   assert.equal(head.dataset.ringLabel,'mastery');
+   assert.match(head.textContent,new RegExp(answered+'/28 questions answered'));
+   const stages=Array.from(shell.querySelectorAll('.journey-focus-stage'));
+   assert.deepEqual(stages.map(b=>b.dataset.skill),['Vocab','Grammar','Functions','Read','Listen','STEP']);
+   const groups=[['core-1','core-5'],['core-2','core-3'],['core-4'],['reading'],['listening']];
+   for(let i=0;i<groups.length;i++){
+    const keys=groups[i],total=bank.filter(q=>keys.includes(q.section)).length,correct=records.filter(q=>keys.includes(q.examSection)&&q.correct).length;
+    assert.equal(stages[i].querySelector('.journey-review-score').textContent,correct+'/'+total);
+   }
+   const calls=[];J.go=(u,key)=>calls.push([u,key]);J.startStep=u=>calls.push([u,'step']);
+   for(const skill of ['Vocab','Grammar']){
+    shell.querySelector('[data-skill="'+skill+'"]').click();
+    const choices=Array.from(shell.querySelectorAll('[data-lesson]'));
+    assert.equal(choices.length,2);if(skill==='Grammar'){assert.match(choices[0].textContent,/Giving Advice/);assert.match(choices[1].textContent,/Two- and Three-Word Verbs/);}
+    choices.forEach(b=>b.click());
+   }
+   for(const skill of ['Functions','Read','Listen'])shell.querySelector('[data-skill="'+skill+'"]').click();
+   assert.deepEqual(calls.map(x=>x[1]),['core-1','core-5','core-2','core-3','core-4','reading','listening']);
+   if(answered===0)assert.equal(stages[5].disabled,true);
+   if(answered===28){assert.equal(stages[5].disabled,false);stages[5].click();assert.deepEqual(calls.at(-1),['u6','step']);}
+   const controls=shell.querySelector('.unit-simple-actions'),buttons=Array.from(controls.querySelectorAll('button'));
+   assert.deepEqual(buttons.slice(0,2).map(b=>b.textContent),['Start Learning','Practice Again']);
+   let begin=[];P.begin=id=>begin.push(id);buttons.slice(0,2).forEach(b=>b.click());assert.deepEqual(begin,['u6','u6']);
+   assert.equal(buttons.some(b=>b.textContent==='View Certificate'),answered===28&&score>=23);
+   assert.equal(JSON.stringify(records),original);
+  }finally{f.dom.window.close()}
+ });
+}
