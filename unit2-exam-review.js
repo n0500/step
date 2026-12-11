@@ -2173,13 +2173,13 @@
     }))),
     // A STEP stamp must reflect a complete 75%+ run, not cumulative best answers.
     // Saved question runs also recover a qualifying retry if its summary failed.
-    getStepProgress:()=>{
+    getStepProgress:(records=attempts)=>{
       const total=sections.step.questions.length;
       const answered=answeredCount('step');
       const correct=correctCount('step');
       const ids=new Set(sections.step.questions.map(q=>String(q.id)));
       const runs=new Map();
-      attempts.forEach(a=>{
+      records.forEach(a=>{
         if(a?.recordKind!=="question" || a.examUnit!=="u2" ||
            a.examSection!=="step" || !a.stepRunId ||
            !ids.has(String(a.questionId)))return;
