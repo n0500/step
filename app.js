@@ -961,12 +961,20 @@
 
   function classHonorHTML(cls){
     const standings=Array.isArray(cls?.honorStandings)?cls.honorStandings:null;
-    const stamp='<span style="display:inline-block;padding:.15rem .6rem;border-radius:1rem;background:#fff0bf;color:#674100;font-weight:700">🏅 ختم STEP</span>';
-    const extra=cls?.honorSealOnly?.length ? '<h3>حاملات ختم STEP</h3><ul>'+cls.honorSealOnly.map(name=>'<li><bdi>'+esc(name)+'</bdi> '+stamp+'</li>').join("")+'</ul>' : '';
-    const list=standings?.length ? '<ol style="list-style:none;padding:0">'+standings.map(entry=>
-      '<li style="display:flex;align-items:baseline;gap:.8rem;padding:.45rem;border-bottom:1px solid #eee"><strong aria-label="المركز '+Number(entry.rank)+'">'+Number(entry.rank).toLocaleString("ar-SA")+'</strong><bdi>'+esc(entry.name)+'</bdi>'+(entry.stepStamp?stamp:'')+'</li>').join("")+'</ol>' :
-      '<p class="muted">'+(standings?'لم تحصل أي طالبة في الفصل على شهادة إتقان بعد.':'سيظهر ترتيب الفصل بعد تحديث اللوحة من حساب المعلمة.')+'</p>';
-    return '<section class="card" dir="rtl" aria-label="لوحة شرف الفصل"><h2>🏅 لوحة شرف الفصل</h2><p>تُرتّب الأسماء حسب عدد الوحدات المتقنة، ثم حسب متوسط الإتقان في تلك الوحدات. عند تساوي المعيارين تتشارك الطالبات المركز نفسه.</p>'+list+extra+'</section>';
+    const stamp='<span class="honor-stamp"><span aria-hidden="true">✦</span> ختم <bdi>STEP</bdi></span>';
+    const titles=["","المركز الأول","المركز الثاني","المركز الثالث"];
+    function row(entry){
+      const rank=Number(entry.rank);
+      const label=titles[rank] || "المركز "+rank.toLocaleString("ar-SA");
+      return `<li class="honor-row" data-place="${rank}"><span class="honor-rank" aria-label="${label}">${rank.toLocaleString("ar-SA")}</span><div class="honor-person">${titles[rank]?'<small>'+label+'</small>':''}<bdi>${esc(entry.name)}</bdi></div>${entry.stepStamp?stamp:''}</li>`;
+    }
+    const leading=standings?.filter(entry=>entry.rank<=3)||[];
+    const remaining=standings?.filter(entry=>entry.rank>3)||[];
+    const leaders=leading.length?'<ol class="honor-list">'+leading.map(row).join("")+'</ol>':
+      '<p class="honor-empty">'+(standings?'ستظهر هنا أسماء الطالبات عند حصولهن على أول شهادة إتقان.':'سيظهر ترتيب الفصل بعد تحديث اللوحة من حساب المعلمة.')+'</p>';
+    const rest=remaining.length?`<details class="honor-more"><summary>بقية المراكز (${remaining.length.toLocaleString("ar-SA")})</summary><ol class="honor-list">${remaining.map(row).join("")}</ol></details>`:'';
+    const extra=cls?.honorSealOnly?.length?`<section class="honor-seals"><h3>حاملات ختم STEP</h3><ul>${cls.honorSealOnly.map(name=>'<li><bdi>'+esc(name)+'</bdi> '+stamp+'</li>').join("")}</ul></section>`:'';
+    return `<section class="honor-board" dir="rtl" lang="ar" aria-label="لوحة شرف الفصل"><header class="honor-head"><span class="honor-emblem" aria-hidden="true">🏆</span><div><h2>لوحة شرف الفصل</h2>${cls?.name?'<bdi>'+esc(cls.name)+'</bdi>':''}</div></header><div class="honor-body">${leaders}${rest}${extra}<details class="honor-method"><summary>كيف يُحسب الترتيب؟</summary><p>تتقدّم الطالبة التي أتقنت وحدات أكثر، ثم يُقارن متوسط الإتقان في تلك الوحدات. عند التعادل تتشارك الطالبات المركز نفسه. وتُميّز الشارة الذهبية من حصلت على ختم STEP.</p></details></div></section>`;
   }
 
   async function teacherHome(classes,cls){
