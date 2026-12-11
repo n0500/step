@@ -72,8 +72,8 @@
   /* ---------- helpers ---------- */
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function pick(a){ return a[Math.floor(Math.random()*a.length)]; }
-  function history(id){
-    return attempts.filter(function(a){ return a && a.trainingId === id && a.recordKind !== 'question'; })
+  function history(id,records=attempts){
+    return records.filter(function(a){ return a && a.trainingId === id && a.recordKind !== 'question'; })
       .sort(function(a,b){ return String(a.submittedAt||'').localeCompare(String(b.submittedAt||'')); });
   }
   function best(id){ var h = history(id); return h.length ? Math.max.apply(null, h.map(function(a){ return Number(a.percentage||0); })) : -1; }
@@ -279,10 +279,10 @@
     var needs = s.filter(function(x){ var b = best(x.id); return b >= 0 && b < CERT_MASTERY; }).length;
     return {mastered:mastered, total:s.length, accuracy:acc, needs:needs};
   }
-  function stepStats(u){
+  function stepStats(u,records){
     var stop = stopsOf(u).find(function(x){ return x.key === 'step'; });
     if(!stop) return {attempts:0,best:-1,bestScore:0,bestTotal:0,bestTime:0,ready:false};
-    var h = history(stop.id);
+    var h = history(stop.id,records);
     var bestAttempt = null, bestPercent = -1, bestScore = 0, bestTotal = 0;
     var fastest = 0, fastestReady = 0;
     h.forEach(function(a){
@@ -313,7 +313,7 @@
     var completedRuns = 0;
     if(u && u.id === 'u2' && U2() && typeof U2().getStepProgress === 'function'){
       try{
-        var qp = U2().getStepProgress();
+        var qp = U2().getStepProgress(records);
         completedRuns = Math.max(0, Number(qp && qp.completeRuns || 0));
         var recoveredPct = Number(qp && qp.bestRunPercentage);
         if(completedRuns > 0 && Number.isFinite(recoveredPct) && recoveredPct > bestPercent){
@@ -1112,6 +1112,6 @@
   }).observe(app, {childList:true, subtree:true});
 
   window.STEPUP_CELEBRATE = {showCertificate:showCertificate, showUnitComplete:showUnitComplete, drawCertificate:drawCertificate,
-    completedUnits:function(){ return (J.data.units||[]).filter(unitComplete); }, certificateMastery:CERT_MASTERY, stepReady:STEP_READY};
+    completedUnits:function(){ return (J.data.units||[]).filter(unitComplete); }, certificateMastery:CERT_MASTERY, stepReady:STEP_READY, hasStepStamp:function(u,records){ return stepStats(u,records).ready; }};
 })();
 
