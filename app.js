@@ -912,13 +912,31 @@
 
   async function syncClassHonorRolls(classes,students,attempts){
     const report=window.STEPUP_CERT_REPORT;
-    if(!report?.requirements || !window.STEPUP_MASTERY?.status)return;
+    if(!window.STEPUP_CELEBRATE?.hasStepStamp || !report?.requirements || !window.STEPUP_MASTERY?.status)return;
     const sources=report.requirements();
     if(!sources.length || sources.some(s=>!s.questions?.length))return;
     for(const cls of classes){
-      const rows=report.buildRows(students,attempts.filter(a=>!a.classId || a.classId===cls.id),cls.id,sources);
+      const classAttempts=attempts.filter(a=>!a.classId || a.classId===cls.id);
+      const histories=new Map();
+      for(const attempt of classAttempts){
+        if(!histories.has(attempt.studentId))histories.set(attempt.studentId,[]);
+        histories.get(attempt.studentId).push(attempt);
+      }
+      const rows=report.buildRows(students,classAttempts,cls.id,sources);
+      const onBoard=new Set(rows.map(row=>row.id));
+      const stamped=new Set();
+      const sealOnly=[];
+      for(const student of students){
+        if(student.role!=="student" || student.classId!==cls.id)continue;
+        const history=histories.get(student.id);
+        if(history && sources.some(s=>window.STEPUP_CELEBRATE.hasStepStamp(s.unit,history))){
+          stamped.add(student.id);
+          if(!onBoard.has(student.id))sealOnly.push(student.displayName);
+        }
+      }
+      sealOnly.sort((a,b)=>a.localeCompare(b,"ar"));
       const scores=rows.map(row=>({
-        name:row.name,
+        name:row.name,stepStamp:stamped.has(row.id),
         count:row.units.length,
         total:row.units.reduce((sum,unit)=>sum+unit.accuracy,0)
       }));
@@ -928,13 +946,13 @@
       const standings=scores.map((score,index)=>{
         const prev=scores[index-1];
         if(!prev || score.count!==prev.count || score.total!==prev.total)rank=index+1;
-        return {name:score.name,rank};
+        return {name:score.name,rank,stepStamp:score.stepStamp};
       });
       const names=standings.map(entry=>entry.name);
-      if(JSON.stringify(cls.honorRoll)===JSON.stringify(names) &&
+      if(JSON.stringify(cls.honorSealOnly)===JSON.stringify(sealOnly) && JSON.stringify(cls.honorRoll)===JSON.stringify(names) &&
          Array.isArray(cls.honorStandings) && cls.honorStandings.length===standings.length &&
-         standings.every((entry,i)=>entry.rank===cls.honorStandings[i]?.rank && entry.name===cls.honorStandings[i]?.name))continue;
-      const fields={honorRoll:names,honorStandings:standings};
+         standings.every((entry,i)=>entry.stepStamp===cls.honorStandings[i]?.stepStamp && entry.rank===cls.honorStandings[i]?.rank && entry.name===cls.honorStandings[i]?.name))continue;
+      const fields={honorRoll:names,honorStandings:standings,honorSealOnly:sealOnly};
       if(state.fb)await state.fb.db.collection("classes").doc(cls.id).update(fields);
       else local.saveClass({...cls,...fields});
       Object.assign(cls,fields);
@@ -943,10 +961,12 @@
 
   function classHonorHTML(cls){
     const standings=Array.isArray(cls?.honorStandings)?cls.honorStandings:null;
+    const stamp='<span style="display:inline-block;padding:.15rem .6rem;border-radius:1rem;background:#fff0bf;color:#674100;font-weight:700">🏅 ختم STEP</span>';
+    const extra=cls?.honorSealOnly?.length ? '<h3>حاملات ختم STEP</h3><ul>'+cls.honorSealOnly.map(name=>'<li><bdi>'+esc(name)+'</bdi> '+stamp+'</li>').join("")+'</ul>' : '';
     const list=standings?.length ? '<ol style="list-style:none;padding:0">'+standings.map(entry=>
-      '<li style="display:flex;align-items:baseline;gap:.8rem;padding:.45rem;border-bottom:1px solid #eee"><strong aria-label="المركز '+Number(entry.rank)+'">'+Number(entry.rank).toLocaleString("ar-SA")+'</strong><bdi>'+esc(entry.name)+'</bdi></li>').join("")+'</ol>' :
+      '<li style="display:flex;align-items:baseline;gap:.8rem;padding:.45rem;border-bottom:1px solid #eee"><strong aria-label="المركز '+Number(entry.rank)+'">'+Number(entry.rank).toLocaleString("ar-SA")+'</strong><bdi>'+esc(entry.name)+'</bdi>'+(entry.stepStamp?stamp:'')+'</li>').join("")+'</ol>' :
       '<p class="muted">'+(standings?'لم تحصل أي طالبة في الفصل على شهادة إتقان بعد.':'سيظهر ترتيب الفصل بعد تحديث اللوحة من حساب المعلمة.')+'</p>';
-    return '<section class="card" dir="rtl" aria-label="لوحة شرف الفصل"><h2>🏅 لوحة شرف الفصل</h2><p>تُرتّب الأسماء حسب عدد الوحدات المتقنة، ثم حسب متوسط الإتقان في تلك الوحدات. عند تساوي المعيارين تتشارك الطالبات المركز نفسه.</p>'+list+'</section>';
+    return '<section class="card" dir="rtl" aria-label="لوحة شرف الفصل"><h2>🏅 لوحة شرف الفصل</h2><p>تُرتّب الأسماء حسب عدد الوحدات المتقنة، ثم حسب متوسط الإتقان في تلك الوحدات. عند تساوي المعيارين تتشارك الطالبات المركز نفسه.</p>'+list+extra+'</section>';
   }
 
   async function teacherHome(classes,cls){
