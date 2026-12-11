@@ -186,6 +186,6 @@
     setTimeout(()=>URL.revokeObjectURL(href),1000);
   }
 
-  window.STEPUP_CERT_REPORT={render,exportCSV,evaluateUnit,buildRows,setReviewFilter};
+  window.STEPUP_CERT_REPORT={render,exportCSV,evaluateUnit,buildRows,setReviewFilter,requirements};
 })();
 
