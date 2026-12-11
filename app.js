@@ -910,13 +910,46 @@
     </div>`;
   }
 
+  async function syncClassHonorRolls(classes,students,attempts){
+    const report=window.STEPUP_CERT_REPORT;
+    if(!report?.requirements || !window.STEPUP_MASTERY?.status)return;
+    const sources=report.requirements();
+    if(!sources.length || sources.some(s=>!s.questions?.length))return;
+    for(const cls of classes){
+      const rows=report.buildRows(students,attempts.filter(a=>!a.classId || a.classId===cls.id),cls.id,sources);
+      const names=rows.map(row=>{
+        const parts=row.name.trim().split(/\s+/);
+        return parts.length>1 ? parts[0]+" "+Array.from(parts.at(-1))[0]+"." : parts[0];
+      }).sort((a,b)=>a.localeCompare(b,"ar"));
+      if(JSON.stringify(cls.honorRoll)===JSON.stringify(names))continue;
+      if(state.fb)await state.fb.db.collection("classes").doc(cls.id).update({honorRoll:names});
+      else local.saveClass({...cls,honorRoll:names});
+      cls.honorRoll=names;
+    }
+  }
+
+  function classHonorHTML(cls){
+    const names=Array.isArray(cls?.honorRoll)?cls.honorRoll:null;
+    const list=names?.length ? '<ul style="display:flex;flex-wrap:wrap;gap:.5rem;list-style:none;padding:0">'+names.map(name=>
+      '<li style="padding:.35rem .8rem;background:#f1ecff;color:#40325f;border-radius:1rem"><bdi>'+esc(name)+'</bdi></li>').join("")+'</ul>' :
+      '<p class="muted">'+(names?'لم تحصل أي طالبة في الفصل على شهادة إتقان بعد.':'ستظهر الأسماء هنا بعد أول تحديث من حساب المعلمة.')+'</p>';
+    return '<section class="card" dir="rtl" aria-label="لوحة شرف الفصل"><h2>🏅 لوحة شرف الفصل</h2><p>نحتفي بكل طالبة حصلت على شهادة إتقان وحدة في Step Up.</p>'+list+'</section>';
+  }
+
   async function teacherHome(classes,cls){
     if(!window.STEPUP_TEACHER_WORKSPACE)return '<div class="notice" dir="ltr">The teacher dashboard could not load. Refresh the page.</div>';
     const [students,attempts]=await Promise.all([
       getStudentsForTeacher(state.profile.id),
       getAttempts({teacherId:state.profile.id,includeQuestionRecords:true})
     ]);
-    return STEPUP_TEACHER_WORKSPACE.home({classes,cls,profile:state.profile,students,attempts,classSelectHTML:classSelect(classes)});
+    const dashboard=STEPUP_TEACHER_WORKSPACE.home({classes,cls,profile:state.profile,students,attempts,classSelectHTML:classSelect(classes)});
+    try{
+      await syncClassHonorRolls(classes,students,attempts);
+      return dashboard;
+    }catch(error){
+      console.warn("StepUp: honor roll update failed",error);
+      return dashboard+'<p class="notice" dir="rtl">تعذّر تحديث لوحة الشرف. أعيدي تحديث صفحة المعلمة للمحاولة مجددًا.</p>';
+    }
   }
   function studentClassLink(code){
     const base=window.location.origin+window.location.pathname;
@@ -1595,7 +1628,7 @@
     const firstName=esc((state.profile.displayName||"Student").trim().split(/\s+/)[0]);
     if(new URLSearchParams(location.search).get("flipped")==="u4")window.STEPUP_FLIPPED_U4?.studentCard(ctx.cls,state.profile);
     const journey=window.STEPUP_JOURNEY?.homeHTML?window.STEPUP_JOURNEY.homeHTML(ctx.attempts,ctx.openUnits,state.profile):"";
-    return `<div class="student-home-clean"><div class="student-welcome"><div><div class="section-kicker">Welcome back</div><h1>Hi, ${firstName}</h1><p>${esc(ctx.cls?.name||state.profile.classCode||"Your class")} ${ctx.cls?.school?`• ${esc(ctx.cls.school)}`:""}</p></div></div>${journey||`<section class="student-continue-card"><div class="continue-copy"><div class="section-kicker">Your next step</div><h2>Continue where you left off</h2><p>Your journey will appear here.</p></div><div class="continue-action"><button class="btn btn-primary" onclick="PROVE.setStudentTab('journey')">My Journey</button></div></section>`}${weeklyJourney(ctx.attempts)}<section class="student-home-section"><div class="student-section-head"><div><div class="section-kicker">Your pace</div><h2>Keep it light</h2></div><button class="text-link" onclick="PROVE.setStudentTab('progress')">My Progress</button></div><p class="muted">A short, focused session is enough. StepUp always shows the next useful step.</p></section></div>`;
+    return `<div class="student-home-clean"><div class="student-welcome"><div><div class="section-kicker">Welcome back</div><h1>Hi, ${firstName}</h1><p>${esc(ctx.cls?.name||state.profile.classCode||"Your class")} ${ctx.cls?.school?`• ${esc(ctx.cls.school)}`:""}</p></div></div>${classHonorHTML(ctx.cls)}${journey||`<section class="student-continue-card"><div class="continue-copy"><div class="section-kicker">Your next step</div><h2>Continue where you left off</h2><p>Your journey will appear here.</p></div><div class="continue-action"><button class="btn btn-primary" onclick="PROVE.setStudentTab('journey')">My Journey</button></div></section>`}${weeklyJourney(ctx.attempts)}<section class="student-home-section"><div class="student-section-head"><div><div class="section-kicker">Your pace</div><h2>Keep it light</h2></div><button class="text-link" onclick="PROVE.setStudentTab('progress')">My Progress</button></div><p class="muted">A short, focused session is enough. StepUp always shows the next useful step.</p></section></div>`;
   }
 
   function studentJourney(ctx){
