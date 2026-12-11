@@ -917,20 +917,36 @@
     if(!sources.length || sources.some(s=>!s.questions?.length))return;
     for(const cls of classes){
       const rows=report.buildRows(students,attempts.filter(a=>!a.classId || a.classId===cls.id),cls.id,sources);
-      const names=rows.map(row=>row.name).sort((a,b)=>a.localeCompare(b,"ar"));
-      if(JSON.stringify(cls.honorRoll)===JSON.stringify(names))continue;
-      if(state.fb)await state.fb.db.collection("classes").doc(cls.id).update({honorRoll:names});
-      else local.saveClass({...cls,honorRoll:names});
-      cls.honorRoll=names;
+      const scores=rows.map(row=>({
+        name:row.name,
+        count:row.units.length,
+        total:row.units.reduce((sum,unit)=>sum+unit.accuracy,0)
+      }));
+      // For equal unit counts, total accuracy orders the exact averages.
+      scores.sort((a,b)=>b.count-a.count || b.total-a.total || a.name.localeCompare(b.name,"ar"));
+      let rank=0;
+      const standings=scores.map((score,index)=>{
+        const prev=scores[index-1];
+        if(!prev || score.count!==prev.count || score.total!==prev.total)rank=index+1;
+        return {name:score.name,rank};
+      });
+      const names=standings.map(entry=>entry.name);
+      if(JSON.stringify(cls.honorRoll)===JSON.stringify(names) &&
+         Array.isArray(cls.honorStandings) && cls.honorStandings.length===standings.length &&
+         standings.every((entry,i)=>entry.rank===cls.honorStandings[i]?.rank && entry.name===cls.honorStandings[i]?.name))continue;
+      const fields={honorRoll:names,honorStandings:standings};
+      if(state.fb)await state.fb.db.collection("classes").doc(cls.id).update(fields);
+      else local.saveClass({...cls,...fields});
+      Object.assign(cls,fields);
     }
   }
 
   function classHonorHTML(cls){
-    const names=Array.isArray(cls?.honorRoll)?cls.honorRoll:null;
-    const list=names?.length ? '<ul style="display:flex;flex-wrap:wrap;gap:.5rem;list-style:none;padding:0">'+names.map(name=>
-      '<li style="padding:.35rem .8rem;background:#f1ecff;color:#40325f;border-radius:1rem"><bdi>'+esc(name)+'</bdi></li>').join("")+'</ul>' :
-      '<p class="muted">'+(names?'لم تحصل أي طالبة في الفصل على شهادة إتقان بعد.':'ستظهر الأسماء هنا بعد أول تحديث من حساب المعلمة.')+'</p>';
-    return '<section class="card" dir="rtl" aria-label="لوحة شرف الفصل"><h2>🏅 لوحة شرف الفصل</h2><p>نحتفي بكل طالبة حصلت على شهادة إتقان وحدة في Step Up.</p>'+list+'</section>';
+    const standings=Array.isArray(cls?.honorStandings)?cls.honorStandings:null;
+    const list=standings?.length ? '<ol style="list-style:none;padding:0">'+standings.map(entry=>
+      '<li style="display:flex;align-items:baseline;gap:.8rem;padding:.45rem;border-bottom:1px solid #eee"><strong aria-label="المركز '+Number(entry.rank)+'">'+Number(entry.rank).toLocaleString("ar-SA")+'</strong><bdi>'+esc(entry.name)+'</bdi></li>').join("")+'</ol>' :
+      '<p class="muted">'+(standings?'لم تحصل أي طالبة في الفصل على شهادة إتقان بعد.':'سيظهر ترتيب الفصل بعد تحديث اللوحة من حساب المعلمة.')+'</p>';
+    return '<section class="card" dir="rtl" aria-label="لوحة شرف الفصل"><h2>🏅 لوحة شرف الفصل</h2><p>تُرتّب الأسماء حسب عدد الوحدات المتقنة، ثم حسب متوسط الإتقان في تلك الوحدات. عند تساوي المعيارين تتشارك الطالبات المركز نفسه.</p>'+list+'</section>';
   }
 
   async function teacherHome(classes,cls){
