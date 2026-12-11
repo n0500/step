@@ -917,10 +917,7 @@
     if(!sources.length || sources.some(s=>!s.questions?.length))return;
     for(const cls of classes){
       const rows=report.buildRows(students,attempts.filter(a=>!a.classId || a.classId===cls.id),cls.id,sources);
-      const names=rows.map(row=>{
-        const parts=row.name.trim().split(/\s+/);
-        return parts.length>1 ? parts[0]+" "+Array.from(parts.at(-1))[0]+"." : parts[0];
-      }).sort((a,b)=>a.localeCompare(b,"ar"));
+      const names=rows.map(row=>row.name).sort((a,b)=>a.localeCompare(b,"ar"));
       if(JSON.stringify(cls.honorRoll)===JSON.stringify(names))continue;
       if(state.fb)await state.fb.db.collection("classes").doc(cls.id).update({honorRoll:names});
       else local.saveClass({...cls,honorRoll:names});
