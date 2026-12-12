@@ -11,3 +11,10 @@
 .honor-board summary{cursor:pointer;color:#205851;padding:.65rem .2rem;font-weight:700}.honor-board summary:focus-visible{outline:2px solid #16776a;outline-offset:1px}.honor-method{border-top:1px solid #dce7e4;margin-top:.7rem}.honor-method p,.honor-empty{margin:.3rem .2rem;line-height:1.65}
 .honor-seals{margin-top:1rem}.honor-seals h3{font-size:1.1rem;margin:.5rem 0}.honor-seals li{justify-content:space-between;background:#fffbef}.honor-seals li>bdi{min-width:0}
 @media(max-width:420px){.honor-row,.honor-seals li{gap:.45rem;padding:.55rem}.honor-stamp{font-size:.74rem;padding:.14rem .35rem}}
+
+.student-app-shell .student-nav .role-tab[data-student-tab="honors"].active{background:#e1f3ef!important;color:#174f47!important}
+@media(max-width:700px){
+  .student-app-shell nav.student-nav[data-role="student"]{grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px}
+  .student-app-shell nav.student-nav .role-tab{min-width:0}
+  .student-app-shell nav.student-nav .student-nav-label{white-space:normal;line-height:1.15}
+}
