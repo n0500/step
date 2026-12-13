@@ -352,7 +352,7 @@
     return `<nav class="role-tabs student-nav" data-role="student" aria-label="Student navigation">${items.map(([id,label])=>`<button class="role-tab ${state.studentTab===id?"active":""}" data-student-tab="${id}" onclick="PROVE.setStudentTab('${id}')"><span class="student-nav-icon">${navIcon(id==="journey"?"practice":id==="assistant"?"tools":id)}</span><span class="student-nav-label">${label}</span></button>`).join("")}</nav>`;
   }
 
-  const TEACHER_STUDENT_TABS=["reports","certificates","motivation"];
+  const TEACHER_STUDENT_TABS=["reports","formative","certificates","motivation"];
   function teacherTabs(){
     const tab=state.teacherTab;
     const btn=(id,label,cls="")=>`<button type="button" class="role-tab ${cls} ${tab===id?"active":""}" ${tab===id?'aria-current="page"':''} data-tab="${id}" onclick="PROVE.setTeacherTab('${id}')">${label}</button>`;
@@ -369,6 +369,7 @@
       </div>
       <div class="teacher-subtabs" data-group="students" ${inStudents?"":"hidden"}>
         ${btn("reports","Student Results","teacher-sub")}
+        ${btn("formative","Formative Assessment","teacher-sub")}
         ${btn("certificates","Unit Certificates","teacher-sub")}
         ${btn("motivation","Encouragement Cards","teacher-sub")}
       </div>
@@ -680,6 +681,7 @@
     if(state.teacherTab==="classes")body=await teacherClasses(classes,cls);
     if(state.teacherTab==="classmode")body=await teacherClassMode(classes,cls);
     if(state.teacherTab==="reports")body=await teacherReports(classes,cls);
+    if(state.teacherTab==="formative")body=await teacherFormative(classes,cls);
     if(state.teacherTab==="certificates")body=await teacherCertificates(classes,cls);
     if(state.teacherTab==="motivation")body=await teacherMotivation(classes,cls);
     if(state.teacherTab==="pins")body=await teacherPins(classes,cls);
@@ -1276,6 +1278,91 @@
     }
   }
 
+  const formativeSelection=new Map();
+function formativeRecord(a){
+  if(!a||a.recordKind==="question"||!a.trainingId)return null;
+  const actual=Number(a.attemptTotal)>0&&a.attemptPercentage!=null&&Number.isFinite(Number(a.attemptPercentage));
+  const cumulative=!actual&&["u1-full-review","u2-exam-review"].includes(a.studyMethod);
+  const total=Number(actual?a.attemptTotal:a.total), pct=Number(actual?a.attemptPercentage:a.percentage);
+  if(!(total>0)||(!actual&&a.percentage==null)||!Number.isFinite(pct)||pct<0||pct>100)return null;
+  const unit=String(a.unitId||a.examUnit||(a.unitNumber?"u"+a.unitNumber:"other"));
+  const basis=actual?"attempt":cumulative?"cumulative":"reported";
+  return {key:JSON.stringify([unit,a.trainingId,a.studyMethod||"",basis,total]),unit,title:a.trainingTitle||a.trainingId,basis,total,pct,at:String(a.submittedAt||""),a};
+}
+
+function formativeSummary(students,attempts,key){
+  const active=students.filter(s=>s.active!==false&&s.disabled!==true&&!["inactive","disabled","cancelled","canceled","archived","deleted"].includes(String(s.status||"").toLowerCase()));
+  const by=new Map(active.map(s=>[s.id,[]]));
+  attempts.forEach(a=>{const x=formativeRecord(a);if(x&&x.key===key&&by.has(a.studentId))by.get(a.studentId).push(x);});
+  const rows=active.map(s=>{
+    const records=by.get(s.id).sort((a,b)=>a.at.localeCompare(b.at));
+    const first=records[0],last=records[records.length-1];
+    const comparable=records.length>1&&last.basis!=="cumulative"&&first.at&&last.at&&first.at!==last.at;
+    return {s,first,last,comparable,change:comparable?last.pct-first.pct:null};
+  }).sort((a,b)=>(a.last?.pct??101)-(b.last?.pct??101));
+  const assessed=rows.filter(r=>r.last),mastered=assessed.filter(r=>r.last.pct>=80);
+  const paired=assessed.filter(r=>r.comparable);
+  return {rows,assessed,mastered,paired,total:active.length,rate:assessed.length?mastered.length/assessed.length*100:null,meanChange:paired.length?paired.reduce((n,r)=>n+r.change,0)/paired.length:null};
+}
+
+function formativeDecision(rate){
+  if(rate==null)return "Collect evidence before choosing an intervention.";
+  if(rate>=80)return "Continue instruction; provide focused support to students below mastery.";
+  if(rate>=50)return "Differentiate instruction: guided practice for learners needing support and enrichment for mastered learners.";
+  return "Consider whole-class reteaching using a different approach, followed by reassessment.";
+}
+
+function formativeSelect(value){
+  formativeSelection.set(state.selectedClassId,value);
+  return setTeacherTab("formative");
+}
+
+async function teacherFormative(classes,cls){
+  if(!cls)return '<section class="card"><h1>Formative Assessment</h1><p>Create a class first.</p></section>';
+  const [all,attempts]=await Promise.all([getStudentsForTeacher(state.profile.id),getAttempts({classId:cls.id})]);
+  const students=all.filter(s=>s.classId===cls.id);
+  const roster=new Set(students.map(s=>s.id));
+  const options=new Map();
+  attempts.forEach(a=>{const r=formativeRecord(a);if(r&&roster.has(a.studentId)){const old=options.get(r.key);if(!old||r.at>old.at)options.set(r.key,r);}});
+  const items=[...options.values()].sort((a,b)=>b.at.localeCompare(a.at));
+  const key=items.some(x=>x.key===formativeSelection.get(cls.id))?formativeSelection.get(cls.id):items[0]?.key;
+  const opt=items.find(x=>x.key===key);
+  const stats=formativeSummary(students,attempts,key);
+  const rate=stats.rate==null?"—":stats.rate.toFixed(1)+"%";
+  const pct=v=>v==null?"—":Number(v).toFixed(1).replace(/\.0$/,"")+"%";
+  const pp=v=>v==null?"—":(v>0?"+":"")+Number(v).toFixed(1).replace(/\.0$/,"")+" pp";
+  const basisLabel=b=>b==="attempt"?"Actual attempt":b==="cumulative"?"Cumulative evidence":"Saved score";
+  const rows=stats.rows.map(r=>{
+    const focus=r.last?(r.last.pct>=80?"Enrichment":r.last.pct>=50?"Guided skill practice":"Targeted reteaching + retry"):"Collect evidence";
+    const weak=r.last&&Array.isArray(r.last.a.answers)?[...new Set(r.last.a.answers.filter(x=>x&&x.correct===false&&x.skill).map(x=>String(x.skill)))].slice(0,3).join(", "):"";
+    return `<tr><td><button class="teacher-student-link" data-id="${esc(r.s.id)}" onclick="PROVE.openStudent(this.dataset.id)">${esc(r.s.displayName||r.s.name||"Student")}</button></td><td>${pct(r.first?.pct)}</td><td>${pct(r.last?.pct)}</td><td>${pp(r.change)}</td><td>${esc(focus)}${weak&&r.last.pct<80?`<small style="display:block">${esc(weak)}</small>`:""}</td></tr>`;
+  }).join("");
+  return `<section class="tw" aria-label="Formative assessment">
+    <div class="report-head"><div><div class="eyebrow">STEP UP • Assessment for Learning</div><h1>Formative Assessment</h1><p class="muted">Evidence → Feedback → Differentiation → Reassessment</p></div><button type="button" class="btn btn-secondary no-print" onclick="PROVE.printPage()">Print / Save PDF</button></div>
+    <div class="card">${classSelect(classes)}<div class="field"><label for="formativeAssessment">Assessment / Skill practice</label><select id="formativeAssessment" onchange="PROVE.formativeSelect(this.value)" ${items.length?"":"disabled"}>${items.length?items.map(x=>`<option value="${esc(x.key)}" ${x.key===key?"selected":""}>${esc(x.unit.toUpperCase()+" • "+x.title+" • "+basisLabel(x.basis)+" • "+x.total+" items")}</option>`).join(""):'<option>No saved assessments yet</option>'}</select></div><p class="muted">Individual mastery: 80% (STEP UP criterion). One selected assessment and score basis only; unassessed students are not counted as failures.</p></div>
+    <div class="teacher-metric-grid"><div class="teacher-metric-card"><span>Assessed / active roster</span><strong>${stats.assessed.length}/${stats.total}</strong></div><div class="teacher-metric-card"><span>Mastered</span><strong>${stats.mastered.length}</strong></div><div class="teacher-metric-card"><span>Class mastery (assessed)</span><strong>${rate}</strong></div><div class="teacher-metric-card"><span>Not yet assessed</span><strong>${stats.total-stats.assessed.length}</strong></div></div>
+    <div class="card"><h2>Instructional decision</h2>${stats.assessed.length<stats.total?'<p class="notice">Provisional: coverage is incomplete. Collect remaining evidence before applying a whole-class decision.</p>':""}<p><strong>${esc(formativeDecision(stats.rate))}</strong></p><p class="muted">MOE Test Guide 2025, pp. 28–29: ≥80% continue with support; 50–&lt;80% differentiate; &lt;50% reteach. Follow school guidance.</p></div>
+    <div class="card"><h2>Progress &amp; next steps</h2><p>Comparable first/latest records: <strong>${stats.paired.length}</strong> • Mean change: <strong>${pp(stats.meanChange)}</strong></p><p class="muted">Percentage-point change is observed improvement, not proof of an intervention effect. Cumulative records and unlike assessment formats are not paired. Review errors and use targeted practice before reassessing.</p><div class="table-wrap"><table><thead><tr><th>Student</th><th>First</th><th>Latest</th><th>Change</th><th>Suggested next step</th></tr></thead><tbody>${rows||'<tr><td colspan="5">No active students.</td></tr>'}</tbody></table></div></div></section>`;
+}
+
+function formativeReflection(ctx){
+  const records=ctx.attempts.map(formativeRecord).filter(Boolean).sort((a,b)=>b.at.localeCompare(a.at));
+  const last=records[0];
+  if(!last)return "";
+  const key="stepup-reflection-v1:"+state.profile.id+":"+last.key;
+  let saved="";
+  try{saved=localStorage.getItem(key)||"";}catch(_){}
+  const choices=[["independent","I can do this independently / أستطيع الحل باستقلالية"],["practice","I need more practice / أحتاج تدريبًا إضافيًا"],["support","I need help / أحتاج دعمًا"]];
+  return `<div class="card" dir="auto"><div class="section-kicker">Assessment for Learning</div><h2>My Learning Reflection</h2><p>${esc(last.title)} • ${last.pct}%</p><p>How confident are you with this skill?</p><div class="field"><label for="stepReflection">My next step</label><select id="stepReflection" data-reflection-key="${esc(key)}" onchange="PROVE.saveFormativeReflection(this)"><option value="">Choose / اختاري</option>${choices.map(([v,l])=>`<option value="${v}" ${saved===v?"selected":""}>${esc(l)}</option>`).join("")}</select></div><p id="stepReflectionStatus" role="status" class="muted">Saved on this device only. ${saved?"Your reflection is saved.":""}</p><button class="btn btn-secondary" onclick="PROVE.setStudentTab('journey')">Continue learning / تابعي تعلمك</button></div>`;
+}
+
+function saveFormativeReflection(el){
+  const allowed=["independent","practice","support",""];
+  if(!allowed.includes(el.value))return;
+  const status=document.getElementById("stepReflectionStatus");
+  try{if(el.value)localStorage.setItem(el.dataset.reflectionKey,el.value);else localStorage.removeItem(el.dataset.reflectionKey);if(status)status.textContent=el.value?"Reflection saved on this device.":"Reflection cleared.";}catch(_){if(status)status.textContent="Could not save on this device.";}
+}
+
   async function teacherReports(classes,cls){
     if(!cls)return '<section class="tw" dir="ltr"><h1>Students and Results</h1><div class="notice">Create a class first to view results.</div></section>';
     if(!window.STEPUP_TEACHER_WORKSPACE)return '<div class="notice" dir="ltr">The results list could not load. Refresh the page.</div>';
@@ -1836,7 +1923,7 @@
       return `<tr><td>${esc(a.trainingTitle)}</td><td>${esc(a.trainingType)}</td><td>${pct}%${detail}</td><td><span class="result-badge ${l.cls}">${l.label}</span></td><td>${new Date(a.submittedAt).toLocaleDateString()}</td></tr>`;
     }).join("");
     const journeyProgress=window.STEPUP_JOURNEY?.progressHTML?window.STEPUP_JOURNEY.progressHTML(allAttempts,ctx.openUnits,state.profile):"";
-    return `<div class="student-page-head"><div class="section-kicker">Progress</div><h1>My Progress</h1><p>See what you have mastered and what deserves one quick review.</p></div>${journeyProgress}
+    return `<div class="student-page-head"><div class="section-kicker">Progress</div><h1>My Progress</h1><p>See what you have mastered and what deserves one quick review.</p></div>${journeyProgress}${formativeReflection(ctx)}
       <details class="card" style="margin-bottom:14px"><summary style="cursor:pointer;font-weight:800">Detailed STEP practice results</summary><div style="margin-top:14px"><div class="grid grid-2">${cards}</div>
       <div class="card"><h2>Current Skill Profile</h2>${renderStudentSkillBars(latest)}</div>
       ${renderErrorReview(ctx.attempts)}
@@ -2700,7 +2787,7 @@ Do not start a new lesson unless I ask.`;
     pickRole,studentContinue,studentRegister,studentLogin,teacherRegister,emailLogin,logout,goMainLogin,
     renderOwner,renderTeacher,renderStudent,refreshStudentProfile,createClass,selectClass,toggleUnit,previewUnit4,previewUnit5,openStudent,deleteStudent,addStudent,setStudentTab,setTeacherTab,refreshTeacher,openStudentTool,editStudentName,startTraining,startRemedial,startMiniChallenge,reviewError,choose,goQ,toggleFlag,prevQ,nextQ,explainMyMistake,copyStudentLink,showClassQR,closeClassQR,
     startClassMode,toggleClassPause,revealClassAnswer,classPrev,classNext,exitClassMode,readUnit4ClassPassage,stopUnit4ClassPassage,
-    downloadStudentPDF,downloadStudentExcel,exportClassPDF,exportClassExcel,exportTeacherCSV,exportOwnerCSV,printPage,recordJourneyAttempt,retryUnsaved
+    downloadStudentPDF,downloadStudentExcel,exportClassPDF,exportClassExcel,exportTeacherCSV,exportOwnerCSV,printPage,recordJourneyAttempt,retryUnsaved,formativeSelect,saveFormativeReflection
   };
   boot();
 })();
