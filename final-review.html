@@ -9,18 +9,81 @@ const bridge=()=>{if(window.parent===window||!window.parent.PROVE?.finalReviewLo
 const attemptId=()=>crypto.randomUUID?.()||Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
 function cache(){try{localStorage.setItem(key,JSON.stringify(saved));localStorage.setItem(pendingKey,JSON.stringify(pending));localStorage.setItem(cloudKey,JSON.stringify(Object.fromEntries(Object.entries(cloud).map(([i,r])=>[i,{revision:r?.revision||0}]))))}catch(e){}}
 function status(){const el=document.getElementById("review-sync");if(!el)return;el.textContent=syncError||(Object.keys(pending).length?"Saving to your account…":"Account progress synced");el.style.color=syncError?"#fbbf24":"#9bf0c6";document.getElementById("review-sync-retry").hidden=!syncError}
-function saveUnit(unit){if(isClass||!ready||queues[unit]||!pending[unit])return;const snapshot=JSON.parse(JSON.stringify(pending[unit]));queues[unit]=true;status();Promise.resolve().then(()=>bridge().finalReviewSave(+unit,snapshot.progress,snapshot.revision)).then(result=>{
- if(result.conflict){cloud[unit]=result.record;delete pending[unit];if(result.record?.progress)saved[unit]=result.record.progress;syncError="This unit was updated on another device. Your latest account progress has been restored.";cache();if(ui===+unit)home();return}
- cloud[unit]=result.record;const latest=pending[unit];if(latest&&JSON.stringify(latest.progress)===JSON.stringify(snapshot.progress))delete pending[unit];else if(latest)latest.revision=result.record.revision;syncError="";cache();
-}).catch(()=>{syncError="Not synced yet. Your progress is temporarily on this device. Retry sync when connected.";}).finally(()=>{delete queues[unit];status();if(!syncError&&pending[unit])saveUnit(unit)})}
-async function loadAccount(){if(isClass){ready=true;home();return}try{const server=await bridge().finalReviewLoad();cloud=server;for(let i=0;i<6;i++){const remote=server[i],local=saved[i],queued=pending[i];if(remote){if(queued&&queued.revision===remote.revision){saved[i]=queued.progress}else{if(queued)syncError="Some progress changed on another device. Account progress has been restored.";delete pending[i];saved[i]=remote.progress}}else if(local){const {pos,answers,revealed,done,correct,finished}=local;saved[i]={pos,answers,revealed,done,correct,finished,attemptId:local.attemptId||attemptId()};pending[i]={progress:saved[i],revision:0}}}ready=true;cache();home();Object.keys(pending).forEach(saveUnit)}catch(e){syncError="Account sync unavailable. You can practise; progress will be kept temporarily on this device.";ready=true;home()}}
-function retrySync(){if(!isClass){syncError="";status();if(Object.keys(pending).length)Object.keys(pending).forEach(saveUnit);else loadAccount().then(status)}}
-
+const failures=new Set();
+function enqueue(unit,progress){
+  const q=pending[unit]??={revision:cloud[unit]?.revision||0,items:[]};
+  if(!q.items)q.items=[q.progress];
+  if(q.items.at(-1)?.attemptId===progress.attemptId)q.items.pop();
+  q.items.push(progress);
+}
+async function saveUnit(unit){
+  if(isClass||!ready||queues[unit]||!pending[unit])return;
+  queues[unit]=true;
+  try{
+    const q=pending[unit];
+    while(q.items.length){
+      const item=q.items[0];
+      const result=await bridge().finalReviewSave(+unit,item,q.revision);
+      cloud[unit]=result.record;
+      q.revision=result.record.revision;
+      if(q.items[0]===item)q.items.shift();
+      if(!q.items.length){
+        delete pending[unit];
+        saved[unit]=result.record.progress;
+        if(ui===-1)home();
+      }
+      failures.delete(String(unit));
+      if(!failures.size)syncError="";
+      cache();
+    }
+  }catch(e){
+    failures.add(String(unit));
+    syncError="Not synced yet. Retry when connected. Keep this device until sync completes.";
+  }finally{delete queues[unit];status()}
+}
+async function loadAccount(){
+  if(isClass){ready=true;home();return}
+  for(let i=0;i<6;i++){
+    if(pending[i]?.progress&&!pending[i].items)pending[i].items=[pending[i].progress];
+    if(saved[i]&&!saved[i].attemptId){
+      const {pos,answers,revealed,done,correct,finished}=saved[i];
+      saved[i]={pos,answers,revealed,done,correct,finished,attemptId:attemptId()};
+      enqueue(i,saved[i]);
+    }
+  }
+  cache();
+  try{
+    cloud=await bridge().finalReviewLoad();
+    syncError="";
+    for(let i=0;i<6;i++){
+      if(pending[i])saved[i]=pending[i].items.at(-1);
+      else if(cloud[i])saved[i]=cloud[i].progress;
+      else if(saved[i])enqueue(i,saved[i]);
+    }
+  }catch(e){syncError="Account sync unavailable. Retry when connected."}
+  ready=true;cache();home();
+  Object.keys(pending).forEach(saveUnit)
+}
+function retrySync(){
+  if(isClass||!ready)return;
+  if(Object.keys(pending).length)Object.keys(pending).forEach(saveUnit);
+  else if(ui===-1&&syncError){ready=false;app.innerHTML="Loading…";loadAccount().then(status)}
+}
+window.addEventListener("online",retrySync);
+setInterval(()=>{if(syncError&&navigator.onLine)retrySync()},15000);
 const app=document.getElementById('app');let ui=-1,pos=0,answers={},revealed={},time=40,interval=null,sequence=[],retry=false,currentAttemptId='';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const stop=()=>{clearInterval(interval);interval=null};const questionCount=u=>u.steps.filter(s=>s.type==='question').length;
-function persist(){if(isClass||ui<0||retry)return;const u=DATA[ui],done=u.steps.filter((s,i)=>s.type==='question'&&revealed[i]).length,correct=u.steps.filter((s,i)=>s.type==='question'&&revealed[i]&&answers[i]===s.answer).length;const progress={pos,answers:{...answers},revealed:{...revealed},done,correct,finished:pos>=sequence.length,attemptId:currentAttemptId};saved[ui]=progress;const previous=pending[ui];pending[ui]={progress,revision:previous?.revision??cloud[ui]?.revision??0};cache();saveUnit(ui);status()}
-function home(){stop();ui=-1;app.innerHTML='<div class="eyebrow">First semester · '+(isClass?'Class Mode':'Self-paced review')+'</div><h1>Final Review</h1><p class="muted">Choose your unit. Learn the rule, answer the question, and check the explanation.</p><div class="grid">'+DATA.map((u,i)=>'<button class="unit" data-unit="'+i+'"><span class="eyebrow">Unit '+(i+1)+(isClass?' · Group '+(i+1):'')+'</span><strong>'+esc(u.name)+'</strong><span class="muted">'+questionCount(u)+' questions'+(!isClass&&saved[i]?' · '+saved[i].done+'/'+questionCount(u)+' reviewed':'')+'</span><span>'+(!isClass&&saved[i]&&!saved[i].finished?'Continue review':'Start review')+' →</span></button>').join('')+'</div><p class="chip">'+(isClass?'Classroom practice · No student scores recorded.':'Account progress is separate from STEP scores and certificates.')+'</p>';app.querySelectorAll('[data-unit]').forEach(b=>b.onclick=()=>start(+b.dataset.unit,true))}
+function persist(){if(isClass||ui<0||retry||!ready)return;const u=DATA[ui],done=u.steps.filter((s,i)=>s.type==='question'&&revealed[i]).length,correct=u.steps.filter((s,i)=>s.type==='question'&&revealed[i]&&answers[i]===s.answer).length;const progress={pos,answers:{...answers},revealed:{...revealed},done,correct,finished:pos>=sequence.length,attemptId:currentAttemptId};saved[ui]=progress;enqueue(ui,progress);cache();saveUnit(ui);status()}
+function home(){stop();ui=-1;app.innerHTML='<div class="eyebrow">First semester · '+(isClass?'Class Mode':'Self-paced review')+'</div><h1>Final Review</h1><p class="muted">Choose your unit. Learn the rule, answer the question, and check the explanation.</p><div class="grid">'+DATA.map((u,i)=>'<button class="unit" data-unit="'+i+'"><span class="eyebrow">Unit '+(i+1)+(isClass?' · Group '+(i+1):'')+'</span><strong>'+esc(u.name)+'</strong><span class="muted">'+questionCount(u)+' questions'+(!isClass&&saved[i]?' · '+saved[i].done+'/'+questionCount(u)+' reviewed':'')+'</span><span>'+(!isClass&&saved[i]&&!saved[i].finished?'Continue review':'Start review')+' →</span></button>').join('')+'</div><p class="chip">'+(isClass?'Classroom practice · No student scores recorded.':'Account progress is separate from STEP scores and certificates.')+'</p>';app.querySelectorAll('[data-unit]').forEach(b=>b.onclick=()=>start(+b.dataset.unit,true));
+if(!isClass)Object.entries(cloud).forEach(([i,r])=>{
+  (r.history||[]).filter(h=>h.finished===false).forEach(h=>{
+    const btn=document.createElement("button");
+    btn.textContent="Resume saved copy · Unit "+(+i+1)+" · "+h.done+" reviewed";
+    btn.onclick=()=>{saved[i]={...h,attemptId:attemptId()};start(+i,true)};
+    app.append(btn);
+  });
+})}
 function start(i,resume=false){ui=i;retry=false;sequence=DATA[i].steps.map((_,j)=>j);const s=!isClass&&resume?saved[i]:null;currentAttemptId=s&&!s.finished?s.attemptId||attemptId():attemptId();answers=s&&!s.finished?{...s.answers}:{};revealed=s&&!s.finished?{...s.revealed}:{};go(s&&!s.finished?Math.min(Math.max(0,s.pos||0),sequence.length-1):0)}
 function go(i){stop();pos=i;time=40;persist();render()}
 function render(){const u=DATA[ui],idx=sequence[pos],s=u.steps[idx];if(!s){const questions=sequence.filter(i=>u.steps[i].type==='question'),correct=questions.filter(i=>revealed[i]&&answers[i]===u.steps[i].answer).length,mistakes=questions.filter(i=>answers[i]!==u.steps[i].answer);app.innerHTML='<div class="eyebrow">Unit '+(ui+1)+'</div><h1>Review complete!</h1>'+(!isClass?'<div class="panel"><h2>'+correct+' / '+questions.length+' correct</h2><p>'+mistakes.length+' to practise again.</p></div>':'')+'<div class="actions"><button id="restart">Review again</button>'+(!isClass&&mistakes.length?'<button id="mistakes">Fix my mistakes</button>':'')+'<button class="primary" id="all">All units</button></div>';document.getElementById('restart').onclick=()=>start(ui);document.getElementById('all').onclick=home;const fix=document.getElementById('mistakes');if(fix)fix.onclick=()=>{retry=true;const items=new Set();mistakes.forEach(i=>{for(let j=i-1;j>=0;j--){if(u.steps[j].type==='rule'){if(u.steps[j].title===u.steps[i].title)items.add(j);break}}items.add(i)});sequence=[...items].sort((a,b)=>a-b);answers={};revealed={};go(0)};return}

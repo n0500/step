@@ -178,22 +178,35 @@ service cloud.firestore {
           && d.progress.finished is bool
           && (!d.progress.finished || d.progress.done == (d.unit in ["4","5"] ? 15 : 12))
           && d.progress.attemptId is string && d.progress.attemptId.size() <= 80
-          && d.history is list && d.history.size() <= 30
+          && d.history is list
           && d.revision is int && d.revision >= 1
           && d.updatedAt == request.time;
       }
       allow get: if signedIn() && (
-        isOwner() || (isStudent() && reviewId in [
+        (isStudent() && reviewId in [
           request.auth.uid + "_0", request.auth.uid + "_1", request.auth.uid + "_2",
           request.auth.uid + "_3", request.auth.uid + "_4", request.auth.uid + "_5"
-        ]) || ownsTeacherData()
+        ]) || ownsTeacherData() || isOwner()
       );
-      allow list: if signedIn() && (isOwner() || ownsStudentData() || ownsTeacherData());
-      allow create: if validReview() && request.resource.data.revision == 1;
-      allow update: if validReview() && ownsStudentData()
+      allow list: if signedIn() && (ownsTeacherData() || isOwner());
+      function preservesHistory(previous) {
+        let d = request.resource.data;
+        return (d.history == previous && !d.progress.finished)
+          || (d.progress.finished && d.history == previous.concat([d.progress]))
+          || (resource != null && !d.progress.finished && !resource.data.progress.finished
+            && d.history == previous.concat([resource.data.progress]))
+          || (resource != null && d.progress == resource.data.progress
+            && d.history.size() == previous.size() + 1
+            && d.history == previous.concat([d.history[previous.size()]])
+            && d.history[previous.size()].finished == true
+            && d.history[previous.size()].correct is int
+            && d.history[previous.size()].attemptId is string);
+      }
+      allow create: if validReview() && request.resource.data.revision == 1 && preservesHistory([]);
+      allow update: if validReview() && ownsStudentData() && preservesHistory(resource.data.history)
         && request.resource.data.revision == resource.data.revision + 1
         && request.resource.data.unit == resource.data.unit;
-      allow delete: if isOwner() || ownsTeacherData();
+      allow delete: if false;
     }
 
     match /savedWords/{wordId} {

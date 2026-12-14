@@ -396,13 +396,23 @@
     const ref=fb.db.collection("finalReviewProgress").doc(p.id+"_"+unit);
     return fb.db.runTransaction(async tx=>{
       const doc=await tx.get(ref), old=doc.exists?doc.data():null;
-      if((old?.revision||0)!==revision)return {conflict:true,record:old};
+      const conflict=(old?.revision||0)!==revision;
       if(fb.auth.currentUser?.uid!==p.id)throw Error("Account changed");
       let history=Array.isArray(old?.history)?old.history.slice():[];
-      if(progress.finished&&!history.some(h=>h.attemptId===progress.attemptId)){
-        history.push({attemptId:progress.attemptId,correct:progress.correct,done:progress.done,answers:progress.answers,revealed:progress.revealed,completedAt:new Date().toISOString()});
+      const current=old?.progress;
+      const completed=history.some(h=>h.finished!==false&&h.attemptId===progress.attemptId);
+      if(completed)return {record:old};
+      const contains=(a,b)=>a.attemptId===b.attemptId&&Object.keys(b.answers).every(k=>a.answers[k]===b.answers[k]&&(!b.revealed[k]||a.revealed[k]));
+      let next=progress;
+      if(conflict&&current){
+        if(!progress.finished&&contains(current,progress)&&current.done>progress.done)return {record:old};
+        if(!current.finished&&!contains(progress,current)){
+          if(progress.finished)next=current;
+          else history.push({...current,finished:false});
+        }
       }
-      const record={studentId:p.id,teacherId:p.teacherId,classId:p.classId,unit:String(unit),progress,history:history.slice(-30),revision:revision+1,updatedAt:firebase.firestore.FieldValue.serverTimestamp()};
+      if(progress.finished)history.push(progress);
+      const record={studentId:p.id,teacherId:p.teacherId,classId:p.classId,unit:String(unit),progress:next,history,revision:(old?.revision||0)+1,updatedAt:firebase.firestore.FieldValue.serverTimestamp()};
       tx.set(ref,record);
       return {conflict:false,record:{...record,updatedAt:null}};
     });
@@ -419,12 +429,12 @@
       const rows=students.map(p=>{
         let answered=0,completed=0,started=false;
         const cells=FINAL_REVIEW_TOTALS.map((total,i)=>{
-          const r=records.get(p.id+"_"+i),cur=r?.progress,history=Array.isArray(r?.history)?r.history:[];
+          const r=records.get(p.id+"_"+i),cur=r?.progress,history=Array.isArray(r?.history)?r.history.filter(h=>h.finished!==false):[];
           if(!cur)return "<td>Not started</td>";
           started=true;const done=cur.done||0,correct=cur.correct||0;
           const ever=cur.finished||history.length>0;
           if(ever)completed++;answered+=ever?total:done;
-          const best=Math.max(correct,...history.map(h=>Number(h.correct)||0));
+          const best=history.length?Math.max(...history.map(h=>Number(h.correct)||0)):'—';
           return `<td><strong>${ever?"Completed":Math.round(100*done/total)+"%"}</strong><br><small>Current: ${done}/${total} · Correct: ${correct}/${total}<br>Best: ${best}/${total} · Attempts: ${history.length}${!cur.finished&&ever?" · Reviewing again":""}</small></td>`;
         }).join("");
         return {started,completed,html:`<tr><th scope="row" dir="auto">${esc(p.displayName||"Student")}</th>${cells}<td>${completed}/6 · ${Math.round(100*answered/78)}%</td></tr>`};
@@ -437,7 +447,7 @@
   function finalReviewHTML(mode){
     const fragment=new URLSearchParams({mode});
     if(mode==="student"&&state.profile?.id)fragment.set("account",String(state.profile.id));
-    return `<section class="final-review-shell" aria-label="Final Review"><iframe title="Final Review" src="final-review.html?v=20261214-cloud-1#${esc(fragment.toString())}" allowfullscreen style="display:block;width:100%;height:calc(100dvh - 150px);min-height:520px;border:0;border-radius:18px;background:#101c30"></iframe></section>`;
+    return `<section class="final-review-shell" aria-label="Final Review"><iframe title="Final Review" src="final-review.html?v=20261214-cloud-2#${esc(fragment.toString())}" allowfullscreen style="display:block;width:100%;height:calc(100dvh - 150px);min-height:520px;border:0;border-radius:18px;background:#101c30"></iframe></section>`;
   }
 
   function setStudentTab(tab){
