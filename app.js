@@ -348,8 +348,8 @@
   }
 
   function studentTabs(){
-    const items=[["home","Home"],["journey","My Journey"],["progress","My Progress"],["assistant","Assistant"],["honors","لوحة الشرف"]];
-    return `<nav class="role-tabs student-nav" data-role="student" aria-label="Student navigation">${items.map(([id,label])=>`<button class="role-tab ${state.studentTab===id?"active":""}" data-student-tab="${id}" onclick="PROVE.setStudentTab('${id}')"><span class="student-nav-icon">${navIcon(id==="journey"?"practice":id==="assistant"?"tools":id)}</span><span class="student-nav-label">${label}</span></button>`).join("")}</nav>`;
+    const items=[["home","Home"],["journey","My Journey"],["progress","My Progress"],["assistant","Assistant"],["honors","لوحة الشرف"],["final-review","Final Review"]];
+    return `<nav class="role-tabs student-nav" data-role="student" aria-label="Student navigation">${items.map(([id,label])=>`<button class="role-tab ${state.studentTab===id?"active":""}" data-student-tab="${id}" onclick="PROVE.setStudentTab('${id}')"><span class="student-nav-icon">${navIcon(id==="journey"||id==="final-review"?"practice":id==="assistant"?"tools":id)}</span><span class="student-nav-label">${label}</span></button>`).join("")}</nav>`;
   }
 
   const TEACHER_STUDENT_TABS=["reports","formative","certificates","motivation"];
@@ -364,6 +364,7 @@
         ${btn("pins","Student Access")}
         ${btn("classes","Classes and Units")}
         ${btn("classmode","Class Mode")}
+        ${btn("final-review","Final Review")}
         <button type="button" class="role-tab teacher-group-btn" data-group="tools" aria-expanded="false" aria-controls="teacherTools" onclick="window.STEPUP_TEACHER_NAV&&STEPUP_TEACHER_NAV.toggleTools()">Teaching Tools</button>
         <button class="teacher-refresh-btn" type="button" title="Refresh Data" aria-label="Refresh Data" onclick="PROVE.refreshTeacher()">↻</button>
       </div>
@@ -375,6 +376,12 @@
       </div>
       <div id="teacherTools" class="teacher-subtabs" data-group="tools" hidden></div>
     </nav>`;
+  }
+
+  function finalReviewHTML(mode){
+    const fragment=new URLSearchParams({mode});
+    if(mode==="student"&&state.profile?.id)fragment.set("account",String(state.profile.id));
+    return `<section class="final-review-shell" aria-label="Final Review"><iframe title="Final Review" src="final-review.html?v=20261214-1#${esc(fragment.toString())}" allowfullscreen style="display:block;width:100%;height:calc(100dvh - 150px);min-height:520px;border:0;border-radius:18px;background:#101c30"></iframe></section>`;
   }
 
   function setStudentTab(tab){
@@ -680,6 +687,7 @@
     if(state.teacherTab==="home")body=await teacherHome(classes,cls);
     if(state.teacherTab==="classes")body=await teacherClasses(classes,cls);
     if(state.teacherTab==="classmode")body=await teacherClassMode(classes,cls);
+    if(state.teacherTab==="final-review")body=finalReviewHTML("class");
     if(state.teacherTab==="reports")body=await teacherReports(classes,cls);
     if(state.teacherTab==="formative")body=await teacherFormative(classes,cls);
     if(state.teacherTab==="certificates")body=await teacherCertificates(classes,cls);
@@ -1702,6 +1710,7 @@ function saveFormativeReflection(el){
     if(state.studentTab==="assistant"||state.studentTab==="tools")body=studentAssistant(ctx);
     if(state.studentTab==="progress")body=studentProgress(ctx);
     if(state.studentTab==="honors")body=classHonorHTML(ctx.cls);
+    if(state.studentTab==="final-review")body=finalReviewHTML("student");
     if(state.studentTab==="profile")body=studentProfile(ctx);
     if(!body){state.studentTab="home";body=studentHome(ctx);}
     app.innerHTML=shell(`<main class="container student-app-shell">${studentTabs()}<section class="student-view">${body}</section></main>`,"Student");
