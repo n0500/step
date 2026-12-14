@@ -6,6 +6,13 @@ on:
       - 'firestore.rules'
       - 'firebase.json'
       - 'tests/firestore-game-duels.test.cjs'
+      - 'tests/firestore-final-review.test.cjs'
+      - '.github/workflows/firestore-game-duels.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'firestore.rules'
+      - 'tests/firestore-final-review.test.cjs'
       - '.github/workflows/firestore-game-duels.yml'
   workflow_dispatch:
 permissions:
@@ -25,4 +32,4 @@ jobs:
       - name: Install Firebase emulator dependencies
         run: npm install --no-save --ignore-scripts firebase-tools@14 @firebase/rules-unit-testing@4 firebase@11
       - name: Compile rules and test friend competition access
-        run: npx firebase emulators:exec --project demo-step-c44ef --only firestore "node --test tests/firestore-game-duels.test.cjs"
+        run: npx firebase emulators:exec --project demo-step-c44ef --only firestore "node --test --test-concurrency=1 tests/firestore-game-duels.test.cjs tests/firestore-final-review.test.cjs"
