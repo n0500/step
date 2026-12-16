@@ -365,6 +365,7 @@
         ${btn("classes","Classes and Units")}
         ${btn("classmode","Class Mode")}
         ${btn("final-review","Final Review")}
+        <button type="button" class="role-tab" onclick="window.open('final-championship.html','_blank','noopener')">Final Championship</button>
         <button type="button" class="role-tab teacher-group-btn" data-group="tools" aria-expanded="false" aria-controls="teacherTools" onclick="window.STEPUP_TEACHER_NAV&&STEPUP_TEACHER_NAV.toggleTools()">Teaching Tools</button>
         <button class="teacher-refresh-btn" type="button" title="Refresh Data" aria-label="Refresh Data" onclick="PROVE.refreshTeacher()">↻</button>
       </div>
