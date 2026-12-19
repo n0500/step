@@ -35,5 +35,12 @@ test("Final Review progress is private, versioned, and teacher-readable",async()
   await assertSucceeds(updateDoc(ref(a),{revision:4,progress:{...payload.progress,attemptId:"a2"},updatedAt:serverTimestamp()}));
   const fresh=env.authenticatedContext("frA").firestore();
   require("node:assert/strict").deepEqual((await getDoc(ref(fresh))).data().history,[finished]);
+  const expanded={...payload.progress,attemptId:"a2",pos:18,done:13,correct:13,finished:true};
+  await assertFails(updateDoc(ref(a),{revision:5,progress:{...expanded,done:14},history:[finished,{...expanded,done:14}],updatedAt:serverTimestamp()}));
+  await assertFails(updateDoc(ref(a),{revision:5,progress:{...expanded,pos:23},history:[finished,{...expanded,pos:23}],updatedAt:serverTimestamp()}));
+  await assertSucceeds(updateDoc(ref(a),{revision:5,progress:expanded,history:[finished,expanded],updatedAt:serverTimestamp()}));
+  require("node:assert/strict").deepEqual((await getDoc(ref(fresh))).data().history,[finished,expanded]);
+  await assertSucceeds(setDoc(doc(a,"finalReviewProgress","frA_3"),{...payload,unit:"3",progress:expanded,history:[expanded]}));
+  await assertFails(setDoc(doc(a,"finalReviewProgress","frA_1"),{...payload,unit:"1",progress:expanded,history:[expanded]}));
  }finally{await env.cleanup()}
 });
