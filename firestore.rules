@@ -158,6 +158,9 @@ service cloud.firestore {
 
     // Final Review is intentionally isolated from STEP attempts and certificates.
     match /finalReviewProgress/{reviewId} {
+      function reviewTotal(unit) {
+        return unit in ["4","5"] ? 15 : (unit in ["0","3"] ? 13 : 12);
+      }
       function validReview() {
         let d = request.resource.data;
         return createsOwnStudentData()
@@ -173,10 +176,11 @@ service cloud.firestore {
           && d.progress.answers is map && d.progress.answers.size() <= 15
           && d.progress.revealed is map && d.progress.revealed.size() <= 15
           && d.progress.done is int && d.progress.done >= 0
-          && d.progress.done <= (d.unit in ["4","5"] ? 15 : 12)
+          && d.progress.done <= reviewTotal(d.unit)
           && d.progress.correct is int && d.progress.correct >= 0 && d.progress.correct <= d.progress.done
           && d.progress.finished is bool
-          && (!d.progress.finished || d.progress.done == (d.unit in ["4","5"] ? 15 : 12))
+          && (!d.progress.finished || d.progress.done == reviewTotal(d.unit)
+            || (d.unit in ["0","3"] && d.progress.done == 12 && d.progress.pos == (d.unit == "0" ? 17 : 16)))
           && d.progress.attemptId is string && d.progress.attemptId.size() <= 80
           && d.history is list
           && d.revision is int && d.revision >= 1
