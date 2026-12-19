@@ -7,12 +7,20 @@ on:
       - 'firebase.json'
       - 'tests/firestore-game-duels.test.cjs'
       - 'tests/firestore-final-review.test.cjs'
+      - 'tests/final-review-*.json'
+      - 'tests/final-review-content.test.cjs'
+      - 'final-review.html'
+      - 'app.js'
       - '.github/workflows/firestore-game-duels.yml'
   pull_request:
     branches: [main]
     paths:
       - 'firestore.rules'
       - 'tests/firestore-final-review.test.cjs'
+      - 'tests/final-review-*.json'
+      - 'tests/final-review-content.test.cjs'
+      - 'final-review.html'
+      - 'app.js'
       - '.github/workflows/firestore-game-duels.yml'
   workflow_dispatch:
 permissions:
@@ -29,6 +37,8 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
+      - name: Verify original review content and saved question indexes
+        run: node --test tests/final-review-content.test.cjs
       - name: Install Firebase emulator dependencies
         run: npm install --no-save --ignore-scripts firebase-tools@14 @firebase/rules-unit-testing@4 firebase@11
       - name: Compile rules and test friend competition access

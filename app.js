@@ -380,7 +380,8 @@
   }
 
 
-  const FINAL_REVIEW_TOTALS=[12,12,12,12,15,15];
+  const FINAL_REVIEW_TOTALS=[19,17,15,17,27,24];
+  const FINAL_REVIEW_GRAND_TOTAL=FINAL_REVIEW_TOTALS.reduce((a,b)=>a+b,0);
   function reviewStudent(){
     const p=state.profile;
     if(!state.fb||p?.role!=="student"||state.fb.auth.currentUser?.uid!==p.id)throw Error("Sign in to your student account.");
@@ -433,12 +434,13 @@
           const r=records.get(p.id+"_"+i),cur=r?.progress,history=Array.isArray(r?.history)?r.history.filter(h=>h.finished!==false):[];
           if(!cur)return "<td>Not started</td>";
           started=true;const done=cur.done||0,correct=cur.correct||0;
-          const ever=cur.finished||history.length>0;
-          if(ever)completed++;answered+=ever?total:done;
-          const best=history.length?Math.max(...history.map(h=>Number(h.correct)||0)):'—';
-          return `<td><strong>${ever?"Completed":Math.round(100*done/total)+"%"}</strong><br><small>Current: ${done}/${total} · Correct: ${correct}/${total}<br>Best: ${best}/${total} · Attempts: ${history.length}${!cur.finished&&ever?" · Reviewing again":""}</small></td>`;
+          const ever=(cur.finished&&done===total)||history.some(h=>h.done===total);
+          const priorDone=Math.max(0,...history.map(h=>Number(h.done)||0));
+          if(ever)completed++;answered+=ever?total:Math.min(total,Math.max(done,priorDone));
+          const best=history.reduce((best,h)=>!best||(h.correct/Math.max(1,h.done)>best.correct/Math.max(1,best.done))?h:best,null);
+          return `<td><strong>${ever?"Completed":Math.round(100*done/total)+"%"}</strong><br><small>Current: ${done}/${total} · Correct: ${correct}/${total}<br>Best: ${best?best.correct+"/"+best.done:"—"} · Attempts: ${history.length}${!cur.finished&&ever?" · Reviewing again":!ever&&priorDone>0?" · Added questions remaining":""}</small></td>`;
         }).join("");
-        return {started,completed,html:`<tr><th scope="row" dir="auto">${esc(p.displayName||"Student")}</th>${cells}<td>${completed}/6 · ${Math.round(100*answered/78)}%</td></tr>`};
+        return {started,completed,html:`<tr><th scope="row" dir="auto">${esc(p.displayName||"Student")}</th>${cells}<td>${completed}/6 · ${Math.round(100*answered/FINAL_REVIEW_GRAND_TOTAL)}%</td></tr>`};
       });
       report=`<p><strong>${rows.filter(x=>x.started).length}/${rows.length}</strong> started · <strong>${rows.filter(x=>!x.started).length}</strong> not started · <strong>${rows.filter(x=>x.completed===6).length}</strong> completed all units</p><div style="overflow:auto"><table style="width:100%;min-width:900px;text-align:start"><thead><tr><th>Student</th>${FINAL_REVIEW_TOTALS.map((_,i)=>"<th>Unit "+(i+1)+"</th>").join("")}<th>Overall</th></tr></thead><tbody>${rows.map(r=>r.html).join("")||'<tr><td colspan="8">No active students.</td></tr>'}</tbody></table></div>`;
     }catch(e){report='<p role="alert">Final Review results could not be loaded. Check your connection or database permissions; no students have been marked as not started.</p>';}
@@ -448,7 +450,7 @@
   function finalReviewHTML(mode){
     const fragment=new URLSearchParams({mode});
     if(mode==="student"&&state.profile?.id)fragment.set("account",String(state.profile.id));
-    return `<section class="final-review-shell" aria-label="Final Review"><iframe title="Final Review" src="final-review.html?v=20261214-cloud-2#${esc(fragment.toString())}" allowfullscreen style="display:block;width:100%;height:calc(100dvh - 150px);min-height:520px;border:0;border-radius:18px;background:#101c30"></iframe></section>`;
+    return `<section class="final-review-shell" aria-label="Final Review"><iframe title="Final Review" src="final-review.html?v=20261219-full-review#${esc(fragment.toString())}" allowfullscreen style="display:block;width:100%;height:calc(100dvh - 150px);min-height:520px;border:0;border-radius:18px;background:#101c30"></iframe></section>`;
   }
 
   function setStudentTab(tab){

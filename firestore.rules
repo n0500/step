@@ -158,6 +158,12 @@ service cloud.firestore {
 
     // Final Review is intentionally isolated from STEP attempts and certificates.
     match /finalReviewProgress/{reviewId} {
+      function reviewTotal(unit) {
+        return unit == "0" ? 19 : unit == "1" ? 17 : unit == "2" ? 15 : unit == "3" ? 17 : unit == "4" ? 27 : 24;
+      }
+      function reviewSteps(unit) {
+        return unit == "0" ? 25 : unit == "1" ? 24 : unit == "2" ? 21 : unit == "3" ? 23 : unit == "4" ? 38 : 36;
+      }
       function validReview() {
         let d = request.resource.data;
         return createsOwnStudentData()
@@ -169,14 +175,14 @@ service cloud.firestore {
           && d.progress is map
           && d.progress.keys().hasOnly(["pos","answers","revealed","done","correct","finished","attemptId"])
           && d.progress.keys().hasAll(["pos","answers","revealed","done","correct","finished","attemptId"])
-          && d.progress.pos is int && d.progress.pos >= 0 && d.progress.pos <= 22
-          && d.progress.answers is map && d.progress.answers.size() <= 15
-          && d.progress.revealed is map && d.progress.revealed.size() <= 15
+          && d.progress.pos is int && d.progress.pos >= 0 && d.progress.pos <= reviewSteps(d.unit)
+          && d.progress.answers is map && d.progress.answers.size() <= reviewTotal(d.unit)
+          && d.progress.revealed is map && d.progress.revealed.size() <= reviewTotal(d.unit)
           && d.progress.done is int && d.progress.done >= 0
-          && d.progress.done <= (d.unit in ["4","5"] ? 15 : 12)
+          && d.progress.done <= reviewTotal(d.unit)
           && d.progress.correct is int && d.progress.correct >= 0 && d.progress.correct <= d.progress.done
           && d.progress.finished is bool
-          && (!d.progress.finished || d.progress.done == (d.unit in ["4","5"] ? 15 : 12))
+          && (!d.progress.finished || (d.progress.done == reviewTotal(d.unit) && d.progress.pos == reviewSteps(d.unit)) || (d.progress.done == (d.unit in ["4","5"] ? 15 : 12) && d.progress.pos == (d.unit == "3" ? 16 : d.unit == "4" ? 21 : d.unit == "5" ? 22 : 17)))
           && d.progress.attemptId is string && d.progress.attemptId.size() <= 80
           && d.history is list
           && d.revision is int && d.revision >= 1

@@ -35,5 +35,10 @@ test("Final Review progress is private, versioned, and teacher-readable",async()
   await assertSucceeds(updateDoc(ref(a),{revision:4,progress:{...payload.progress,attemptId:"a2"},updatedAt:serverTimestamp()}));
   const fresh=env.authenticatedContext("frA").firestore();
   require("node:assert/strict").deepEqual((await getDoc(ref(fresh))).data().history,[finished]);
+  const expanded={...payload.progress,attemptId:"a2",pos:25,done:19,correct:19,finished:true};
+  await assertFails(updateDoc(ref(a),{revision:5,progress:{...expanded,done:20},history:[finished,{...expanded,done:20}],updatedAt:serverTimestamp()}));
+  await assertFails(updateDoc(ref(a),{revision:5,progress:{...expanded,pos:26},history:[finished,{...expanded,pos:26}],updatedAt:serverTimestamp()}));
+  await assertSucceeds(updateDoc(ref(a),{revision:5,progress:expanded,history:[finished,expanded],updatedAt:serverTimestamp()}));
+  require("node:assert/strict").deepEqual((await getDoc(ref(fresh))).data().history,[finished,expanded]);
  }finally{await env.cleanup()}
 });
